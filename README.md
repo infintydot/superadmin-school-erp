@@ -64,6 +64,7 @@ Never put backend credentials or other secrets in this app. Vite can expose `VIT
 | `npm run dev` | Start the dev server on `127.0.0.1:5174` |
 | `npm run build` | Type-check and build to `dist` |
 | `npm run preview` | Serve the built app locally |
+| `npm run typecheck` | Check types without building |
 | `npm run lint` | Run ESLint |
 
 ## Project structure
