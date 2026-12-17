@@ -25,5 +25,16 @@ export const API_ENDPOINTS = {
     enforceOverdue: '/api/v1/super-admin/subscriptions/enforce-overdue',
     auditLogs: '/api/v1/super-admin/audit-logs',
     maintenanceNotices: '/api/v1/super-admin/maintenance-notices',
+    ai: {
+      overview: '/api/v1/super-admin/ai/usage/overview',
+      school: (tenantId: string) => `/api/v1/super-admin/ai/usage/schools/${tenantId}`,
+      schoolPlan: (tenantId: string) => `/api/v1/super-admin/ai/usage/schools/${tenantId}/plan`,
+      schoolSettings: (tenantId: string) => `/api/v1/super-admin/ai/schools/${tenantId}/settings`,
+      schoolTest: (tenantId: string) => `/api/v1/super-admin/ai/schools/${tenantId}/test`,
+      rate: (model: string) => `/api/v1/super-admin/ai/usage/rates/${encodeURIComponent(model)}`,
+      settings: '/api/v1/super-admin/ai/settings',
+      models: '/api/v1/super-admin/ai/models',
+      test: '/api/v1/super-admin/ai/test',
+    },
   },
 } as const;
