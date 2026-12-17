@@ -27,6 +27,16 @@ const sections = [
     ],
   },
   {
+    id: 'ai', title: 'AI Management', path: '/super-admin/ai',
+    articles: [
+      ['Set up AI for a school', 'Open AI Management and choose Manage beside the school.', 'Paste its Gemini API key and save. The key is checked with Gemini first, so a wrong key is never stored. Without its own key, the school uses your default key.', 'Choose Set plan. Enter the credits for the year, the contract dates, the price and the tax.', 'Check that the school shows Live. If not, the list at the top of its page shows what is missing.'],
+      ['Turn AI off for a school', 'Use the switch beside the school, or at the top of its page, and confirm. Students and teachers there lose AI help at once.', 'Turn the switch on again to restore it. The key, plan and usage are kept.'],
+      ['Check usage and cost', 'Choose a period at the top of the page. The totals, chart and table all follow it.', 'Open a school to see its cost by feature and model, its margin, and whether its credits will last until the contract ends.'],
+      ['Set the models and their prices', 'Under Defaults for all schools, choose the models and add a price for each one. AI stays blocked for every school while a model in use has no price.', 'Credits are what a school’s allowance counts in. The rupee prices are what Google charges you.'],
+      ['Renew a plan', 'Open the school and choose Edit plan. Enter the new contract dates, credits and price.', 'A new start date begins a new contract, so only usage from that date counts against the credits.'],
+    ],
+  },
+  {
     id: 'audit', title: 'Security & Audit Logs', path: '/super-admin/audit',
     articles: [
       ['Investigate a change', 'In Audit Trail, find the action and time. Check the actor, affected school and outcome.', 'If the action is unexpected, record the event details for the administrator investigating it. Keep passwords and session details private.'],

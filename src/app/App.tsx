@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { BrowserRouter, Link, Navigate, useNavigate, NavLink, Route, Routes } from 'react-router-dom';
-import { ArrowRight, BookOpen, Building2, CreditCard, LayoutDashboard, LogOut, Settings, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, Building2, CreditCard, LayoutDashboard, LogOut, Settings, ShieldCheck, Sparkles } from 'lucide-react';
 import { apiRequest, configureApiClient } from '@/api/client';
 import { API_ENDPOINTS } from '@/api/endpoints';
 import { ApiError, getSafeErrorMessage } from '@/api/errors';
@@ -16,12 +16,15 @@ import { SuperAdminOverviewPage } from '@/features/super-admin/pages/SuperAdminO
 import { TenantsOnboardingPage } from '@/features/super-admin/pages/TenantsOnboardingPage';
 import { SubscriptionsPage } from '@/features/super-admin/pages/SubscriptionsPage';
 import { AuditSecurityPage } from '@/features/super-admin/pages/AuditSecurityPage';
+import { AiManagementPage } from '@/features/ai/pages/AiManagementPage';
+import { AiSchoolPage } from '@/features/ai/pages/AiSchoolPage';
 import { OwnerGuide } from '@/features/OwnerGuidePage';
 
 const pages = [
   { path: '/super-admin', label: 'Platform Overview', icon: LayoutDashboard, component: SuperAdminOverviewPage },
   { path: '/super-admin/tenants', label: 'Schools & Modules', icon: Building2, component: TenantsOnboardingPage },
   { path: '/super-admin/subscriptions', label: 'Subscriptions & Billing', icon: CreditCard, component: SubscriptionsPage },
+  { path: '/super-admin/ai', label: 'AI Management', icon: Sparkles, component: AiManagementPage },
   { path: '/super-admin/audit', label: 'Security & Audit Logs', icon: ShieldCheck, component: AuditSecurityPage },
 ];
 
@@ -138,7 +141,7 @@ function Workspace({ owner }: { owner: Owner }) {
         </div>
         <nav className="mt-6 flex gap-1 overflow-auto lg:flex-col">
           {[...pages, { path: '/settings', label: 'Account settings', icon: Settings }, { path: '/docs', label: 'User guide', icon: BookOpen }].map(({path, label, icon: Icon}) => (
-            <NavLink end key={path} to={path} className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 aria-[current=page]:bg-teal-50 aria-[current=page]:text-teal-800">
+            <NavLink end={path === '/super-admin'} key={path} to={path} className="flex shrink-0 items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 aria-[current=page]:bg-teal-50 aria-[current=page]:text-teal-800">
               <Icon size={17} />{label}
             </NavLink>
           ))}
@@ -149,6 +152,7 @@ function Workspace({ owner }: { owner: Owner }) {
         {error && <AlertBanner variant="error" message={error} />}
         <Routes>
           {pages.map(({path, component: Page}) => <Route key={path} path={path} element={<Page />} />)}
+          <Route path="/super-admin/ai/schools/:tenantId" element={<AiSchoolPage />} />
           <Route path="/settings" element={
             <div className="space-y-6">
             <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
