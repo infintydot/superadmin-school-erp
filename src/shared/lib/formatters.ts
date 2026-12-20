@@ -8,6 +8,8 @@ export function formatCurrencyMinor(
     return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,
+      // Whole rupees read faster; paise show only when there are some.
+      minimumFractionDigits: safeMinor % 100 === 0 ? 0 : 2,
       maximumFractionDigits: 2,
     }).format(safeMinor / 100);
   } catch {
@@ -49,4 +51,11 @@ export function getInitials(name: string | null | undefined): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0]?.slice(0, 2).toUpperCase() || 'U';
   return `${parts[0]?.[0] ?? ''}${parts[parts.length - 1]?.[0] ?? ''}`.toUpperCase() || 'U';
+}
+
+/** A calendar day such as "Mon, 21 Dec", the same in every timezone. */
+export function formatDay(isoDate: string, locale = 'en-IN'): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${isoDate}T00:00:00Z`),
+  );
 }

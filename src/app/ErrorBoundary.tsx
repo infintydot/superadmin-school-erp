@@ -30,21 +30,20 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="flex min-h-dvh items-center justify-center bg-canvas p-6">
           <div className="w-full max-w-md overflow-hidden rounded-2xl border border-hairline bg-white p-8 text-center shadow-panel">
-            <img src="/campus.webp" alt="" className="-mx-8 -mt-8 mb-6 h-28 w-[calc(100%+4rem)] max-w-none object-cover object-[50%_30%]" />
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
               <AlertTriangle className="h-6 w-6" />
             </div>
             <h1 className="text-lg font-semibold text-slate-900">Something went wrong</h1>
             <p className="mt-2 text-sm text-slate-600">
-              The screen encountered an unexpected issue. Refresh to safely restore your workspace.
+              This page stopped working. Load it again to carry on.
             </p>
             <button
               type="button"
               onClick={this.handleReload}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-teal-800"
+              className="mt-6 inline-flex items-center gap-2 rounded-[10px] bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"
             >
               <RefreshCw className="h-4 w-4" />
-              Reload Workspace
+              Load again
             </button>
           </div>
         </div>

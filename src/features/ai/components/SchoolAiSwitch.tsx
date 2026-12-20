@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { getSafeErrorMessage } from '@/api/errors';
 import { useToast } from '@/app/providers/ToastContext';
-import { ToggleSwitch } from '@/shared/components/ui/Primitives';
 import { useUpdateSchoolAi } from '../hooks/useAi';
 import { ConfirmModal } from './ConfirmModal';
 
@@ -23,16 +22,14 @@ export function SchoolAiSwitch({ tenantId, name, enabled }: { tenantId: string; 
 
   return (
     <>
-      <ToggleSwitch
-        checked={enabled}
-        disabled={update.isPending}
-        ariaLabel={`AI for ${name}`}
-        onCheckedChange={(next) => (next ? void save(true) : setConfirming(true))}
-      />
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 font-semibold">
+        {enabled ? 'AI is on for this school' : 'AI is off for this school'}
+        <input type="checkbox" className="size-6 accent-brand-700" checked={enabled} disabled={update.isPending} onChange={(e) => (e.target.checked ? void save(true) : setConfirming(true))} />
+      </label>
       <ConfirmModal
         open={confirming}
         title={`Turn off AI for ${name}?`}
-        description="Students cannot ask the doubt helper, and teachers cannot publish notes or read PDFs with AI, until you turn it on again. The API key, plan and usage are kept."
+        description="Students cannot ask the AI helper and teachers cannot add notes for it, until you turn it on again. The key, plan and usage are kept."
         confirmLabel="Turn off AI"
         isLoading={update.isPending}
         onConfirm={() => void save(false)}

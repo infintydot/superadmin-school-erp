@@ -1,833 +1,371 @@
 import { useDeferredValue, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, Check, Copy, Eye, Plus, Power, Sliders, Trash2 } from 'lucide-react';
-import { useToast } from '@/app/providers/ToastContext';
+import { Copy, Plus } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getSafeErrorMessage } from '@/api/errors';
+import { useToast } from '@/app/providers/ToastContext';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
-import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
-import { Card, CardContent, CardHeader } from '@/shared/components/ui/Card';
-import { EmptyState, PageHeader, SkeletonBlock } from '@/shared/components/ui/DataDisplay';
+import { PageHeader, SkeletonBlock } from '@/shared/components/ui/DataDisplay';
 import { FieldWrapper, Input, PasswordInput, SelectInput } from '@/shared/components/ui/FormControls';
+import { Chip, Choice, DataTable, EmptyLine, Fact, NameCell, Note, Panel, RemoveButton, Row, Split } from '@/shared/components/ui/Kit';
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pager } from '@/shared/components/ui/Pager';
-import { ToggleSwitch } from '@/shared/components/ui/Primitives';
 import { TENANT_FEATURE_LABELS } from '@/shared/layouts/navigation';
 import { formatCurrencyMinor, formatDateShort } from '@/shared/lib/formatters';
+import { plainLabel } from '@/shared/lib/labels';
 import { applyApiErrorsToForm } from '@/shared/lib/validation';
 import type { TenantFeatureKey } from '@/shared/types/auth';
-import {
-  useDeleteTenant,
-  useOnboardTenant,
-  useTenantDetail,
-  useTenantFeaturesQuery,
-  useTenantsList,
-  useUpdateTenantFeatures,
-  useUpdateTenantStatus,
-} from '../hooks/useSuperAdmin';
-import {
-  onboardSchoolSchema,
-  updateTenantStatusSchema,
-  type OnboardSchoolInput,
-  type UpdateTenantStatusInput,
-} from '../schemas/superAdminSchemas';
-import type {
-  OnboardSchoolResult,
-  SchoolTenantSummary,
-  TenantListQuery,
-} from '../types/superAdminTypes';
+import { billingState, CYCLES, PLANS, SCHOOL_STATUS } from '../billing';
+import { useDeleteTenant, useOnboardTenant, useTenantDetail, useTenantsList, useUpdateTenantFeatures, useUpdateTenantStatus } from '../hooks/useSuperAdmin';
+import { onboardSchoolSchema, updateTenantStatusSchema, type OnboardSchoolInput, type UpdateTenantStatusInput } from '../schemas/superAdminSchemas';
+import type { OnboardSchoolResult, SchoolTenantSummary, TenantListQuery } from '../types/superAdminTypes';
+
+/** The state a person cares about first: late payment, or else whether the school is open. */
+function stateOf(school: SchoolTenantSummary) {
+  return school.status === 'active' && billingState(school).label === 'Late'
+    ? { label: 'Payment late', tone: 'amber' as const }
+    : (SCHOOL_STATUS[school.status] ?? { label: plainLabel(school.status), tone: 'grey' as const });
+}
 
 export function TenantsOnboardingPage() {
-  const { toast } = useToast();
+  const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<TenantListQuery['status']>('');
-  const [planFilter, setPlanFilter] = useState<TenantListQuery['planTier']>('');
-  const tenantsQuery = useTenantsList({
-    page,
-    limit: 20,
-    search: useDeferredValue(search.trim()),
-    status: statusFilter,
-    planTier: planFilter,
-  });
-  const tenantRows = tenantsQuery.data?.items ?? [];
-  const isFiltered = Boolean(search.trim() || statusFilter || planFilter);
-  // Deleting or re-filtering can leave the current page past the end.
-  const lastPage = tenantsQuery.data?.pagination.totalPages ?? page;
-  if (!tenantsQuery.isPlaceholderData && page > lastPage) setPage(lastPage);
+  const [status, setStatus] = useState<TenantListQuery['status']>('');
+  const [plan, setPlan] = useState<TenantListQuery['planTier']>('');
+  const schools = useTenantsList({ page, limit: 20, search: useDeferredValue(search.trim()), status, planTier: plan });
+  const rows = schools.data?.items ?? [];
+  // Deleting or filtering can leave the current page past the end.
+  const lastPage = schools.data?.pagination.totalPages ?? page;
+  if (!schools.isPlaceholderData && page > lastPage) setPage(lastPage);
 
-  const onboardMutation = useOnboardTenant();
-  const statusMutation = useUpdateTenantStatus();
-  const deleteMutation = useDeleteTenant();
-  const featuresMutation = useUpdateTenantFeatures();
-
-  const [onboardOpen, setOnboardOpen] = useState(false);
-  const [createdResult, setCreatedResult] = useState<OnboardSchoolResult | null>(null);
-  const [onboardBannerError, setOnboardBannerError] = useState<string | null>(null);
-
-  const [featureTarget, setFeatureTarget] = useState<SchoolTenantSummary | null>(null);
-  const featuresQuery = useTenantFeaturesQuery(featureTarget?.id ?? null);
-  const [localFeatures, setLocalFeatures] = useState<Record<string, boolean>>({});
-
-  const [statusTarget, setStatusTarget] = useState<SchoolTenantSummary | null>(null);
-  const [statusBannerError, setStatusBannerError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<SchoolTenantSummary | null>(null);
-  const [deleteConfirmSlug, setDeleteConfirmSlug] = useState('');
-  const [deleteBannerError, setDeleteBannerError] = useState<string | null>(null);
-  const [detailTargetId, setDetailTargetId] = useState<string | null>(null);
-  const detailQuery = useTenantDetail(detailTargetId);
-  const [copiedText, setCopiedText] = useState<string | null>(null);
-
-  const copyValue = async (val: string) => {
-    try {
-      await navigator.clipboard.writeText(val);
-      setCopiedText(val);
-      window.setTimeout(() => setCopiedText(null), 2000);
-      return true;
-    } catch {
-      toast({
-        title: 'Copy failed',
-        description: 'The browser blocked clipboard access. Select the text and copy it manually.',
-        variant: 'error',
-      });
-      return false;
-    }
+  const pickedId = params.get('school') ?? rows[0]?.id ?? null;
+  const adding = params.get('add') === '1';
+  const setAdding = (open: boolean) => setParams(open ? { add: '1' } : {}, { replace: true });
+  const pick = (id: string) => {
+    setParams({ school: id }, { replace: true });
+    window.setTimeout(() => document.getElementById('school-details')?.scrollIntoView({ block: 'nearest' }));
   };
-
-  const onboardForm = useForm<OnboardSchoolInput>({
-    resolver: zodResolver(onboardSchoolSchema),
-    defaultValues: {
-      name: '',
-      slug: '',
-      planTier: 'premium',
-      billingCycle: 'yearly',
-      feeAmount: 12000,
-      adminName: '',
-      adminEmail: '',
-      adminPassword: '',
-    },
-  });
-
-  const statusForm = useForm<UpdateTenantStatusInput>({
-    resolver: zodResolver(updateTenantStatusSchema),
-    defaultValues: { status: 'suspended', reason: '' },
-  });
-
-  const handleOnboardSubmit = async (values: OnboardSchoolInput) => {
-    setOnboardBannerError(null);
-    try {
-      const res = await onboardMutation.mutateAsync(values);
-      setCreatedResult(res);
-      onboardForm.reset();
-      toast({
-        title: 'School Onboarded',
-        description: `${values.name} schema & Admin account provisioned.`,
-        variant: 'success',
-      });
-    } catch (err) {
-      setOnboardBannerError(
-        applyApiErrorsToForm(
-          err,
-          onboardForm.setError,
-          new Set([
-            'name',
-            'slug',
-            'planTier',
-            'billingCycle',
-            'feeAmount',
-            'adminName',
-            'adminEmail',
-            'adminPassword',
-          ]),
-        ),
-      );
-    }
+  const filter = (change: () => void) => {
+    change();
+    setPage(1);
+    if (params.has('school')) setParams({}, { replace: true });
   };
-
-  const openFeaturesModal = (tenant: SchoolTenantSummary) => {
-    setFeatureTarget(tenant);
-    setLocalFeatures({});
-  };
-
-  const handleSaveFeatures = async () => {
-    if (!featureTarget) return;
-    try {
-      await featuresMutation.mutateAsync({ tenantId: featureTarget.id, features: changedFeatures });
-      toast({
-        title: 'Feature Toggles Updated',
-        description: `Modules saved for ${featureTarget.name}.`,
-        variant: 'success',
-      });
-      setFeatureTarget(null);
-    } catch (err) {
-      toast({
-        title: 'Failed to update features',
-        description: getSafeErrorMessage(err),
-        variant: 'error',
-      });
-    }
-  };
-
-  const handleStatusSubmit = async (values: UpdateTenantStatusInput) => {
-    if (!statusTarget) return;
-    setStatusBannerError(null);
-    try {
-      await statusMutation.mutateAsync({ tenantId: statusTarget.id, payload: values });
-      toast({
-        title: 'Tenant Status Updated',
-        description: `${statusTarget.name} marked as ${values.status}.`,
-        variant: 'success',
-      });
-      setStatusTarget(null);
-    } catch (err) {
-      setStatusBannerError(
-        applyApiErrorsToForm(err, statusForm.setError, new Set(['status', 'reason'])),
-      );
-    }
-  };
-
-  const handleDeleteTenant = async () => {
-    if (!deleteTarget) return;
-    setDeleteBannerError(null);
-    try {
-      await deleteMutation.mutateAsync(deleteTarget.id);
-      toast({
-        title: 'School Deleted',
-        description: `${deleteTarget.name} (${deleteTarget.slug}) and its isolated schema have been permanently removed.`,
-        variant: 'success',
-      });
-      setDeleteTarget(null);
-      setDeleteConfirmSlug('');
-    } catch (err) {
-      setDeleteBannerError(getSafeErrorMessage(err));
-    }
-  };
-
-  // A flag the API does not return is off, so never assume a module is enabled.
-  const activeFeatureMap: Record<string, boolean> = { ...featuresQuery.data, ...localFeatures };
-  const changedFeatures = Object.fromEntries(
-    Object.entries(localFeatures).filter(
-      ([key, enabled]) => enabled !== Boolean(featuresQuery.data?.[key]),
-    ),
-  );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        eyebrow="Tenant Directory"
-        title="Schools & Feature Modules"
-        subtitle="Onboard institutions, configure enabled capabilities, and manage workspace status."
+        title="Schools"
         actions={
-          <Button onClick={() => { setCreatedResult(null); setOnboardOpen(true); }}>
-            <Plus className="h-4 w-4" />
-            Onboard New School
+          <Button size="lg" onClick={() => setAdding(true)}>
+            <Plus className="size-4" /> Add a school
           </Button>
         }
       />
-
-      {tenantsQuery.error ? (
-        <AlertBanner variant="error" message={getSafeErrorMessage(tenantsQuery.error)} />
-      ) : null}
-
-      <Card>
-        <CardHeader
-          title="Registered Schools"
-          description="Manage active institutions, module toggles, and subscription plans."
-        />
-        <CardContent className="p-0">
-          <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3">
-            <Input
-              type="search"
-              aria-label="Search schools"
-              placeholder="Search name or slug"
-              className="max-w-64"
-              maxLength={100}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-            <SelectInput
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as TenantListQuery['status']);
-                setPage(1);
-              }}
-            >
-              <option value="">All statuses</option>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
-              <option value="archived">Archived</option>
-              <option value="provisioning">Provisioning</option>
+      {schools.error ? <AlertBanner variant="error" message={getSafeErrorMessage(schools.error)} /> : null}
+      <Split className="lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
+        <Panel flush>
+          <div className="grid gap-3 p-5 sm:grid-cols-[minmax(0,1fr)_140px_130px] sm:px-6">
+            <Input type="search" aria-label="Find a school" placeholder="Find a school" className="h-11" maxLength={100} value={search} onChange={(e) => filter(() => setSearch(e.target.value))} />
+            <SelectInput aria-label="Status" className="h-11" value={status} onChange={(e) => filter(() => setStatus(e.target.value as TenantListQuery['status']))}>
+              <option value="">All schools</option>
+              {Object.entries(SCHOOL_STATUS).map(([value, s]) => (
+                <option key={value} value={value}>
+                  {s.label}
+                </option>
+              ))}
             </SelectInput>
-            <SelectInput
-              aria-label="Filter by plan"
-              value={planFilter}
-              onChange={(e) => {
-                setPlanFilter(e.target.value as TenantListQuery['planTier']);
-                setPage(1);
-              }}
-            >
+            <SelectInput aria-label="Plan" className="h-11" value={plan} onChange={(e) => filter(() => setPlan(e.target.value as TenantListQuery['planTier']))}>
               <option value="">All plans</option>
-              <option value="basic">Basic</option>
-              <option value="standard">Standard</option>
-              <option value="premium">Premium</option>
+              {PLANS.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
             </SelectInput>
           </div>
-          {tenantsQuery.isLoading ? (
-            <div className="space-y-3 p-5">
-              <SkeletonBlock className="h-14" />
-              <SkeletonBlock className="h-14" />
-              <SkeletonBlock className="h-14" />
-            </div>
-          ) : tenantsQuery.error ? null : tenantRows.length === 0 && isFiltered ? (
-            <p className="p-6 text-center text-sm text-slate-500">No schools match these filters.</p>
-          ) : tenantRows.length === 0 ? (
-            <div className="p-6">
-              <EmptyState
-                icon={<Building2 className="h-5 w-5" />}
-                title="No schools onboarded yet"
-                description="Create your first school tenant to automatically provision its database schema and admin credentials."
-                action={
-                  <Button onClick={() => setOnboardOpen(true)}>
-                    <Plus className="h-4 w-4" />
-                    Onboard First School
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-hairline bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">School</th>
-                    <th className="px-5 py-3">Plan &amp; Fee</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {tenantRows.map((tenant) => (
-                    <tr key={tenant.id} className="hover:bg-slate-50/60">
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-900">{tenant.name}</p>
-                        <p className="font-mono text-xs text-slate-500">{tenant.slug}</p>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="text-xs font-semibold text-slate-800 uppercase">
-                          {tenant.subscription?.planTier ?? tenant.planTier ?? 'basic'}
-                        </span>
-                        {tenant.subscription ? (
-                          <p className="text-xs text-slate-500">
-                            {formatCurrencyMinor(
-                              tenant.subscription.amountMinorUnits,
-                              tenant.subscription.currency,
-                            )}{' '}
-                            / {tenant.subscription.billingCycle}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <Badge
-                          tone={
-                            tenant.status === 'active'
-                              ? 'emerald'
-                              : tenant.status === 'suspended'
-                                ? 'rose'
-                                : 'amber'
-                          }
-                        >
-                          {tenant.status}
-                        </Badge>
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setDetailTargetId(tenant.id)}
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            Details
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openFeaturesModal(tenant)}
-                          >
-                            <Sliders className="h-3.5 w-3.5" />
-                            Features
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setStatusTarget(tenant);
-                              setStatusBannerError(null);
-                              statusForm.reset({
-                                status: tenant.status === 'suspended' ? 'active' : 'suspended',
-                                reason: '',
-                              });
-                            }}
-                          >
-                            <Power className="h-3.5 w-3.5" />
-                            Status
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                            onClick={() => {
-                              setDeleteTarget(tenant);
-                              setDeleteConfirmSlug('');
-                              setDeleteBannerError(null);
-                            }}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {tenantsQuery.data ? (
-            <Pager pagination={tenantsQuery.data.pagination} noun="schools" onPage={setPage} />
+          {schools.isLoading ? <SkeletonBlock className="m-5 h-48" /> : null}
+          {schools.data && rows.length === 0 ? <EmptyLine>{search || status || plan ? 'No school matches.' : 'No schools yet. Add the first one.'}</EmptyLine> : null}
+          {rows.length > 0 ? (
+            <DataTable
+              min={420}
+              columns={[
+                { label: 'School', width: 48 },
+                { label: 'Plan', width: 24 },
+                { label: 'Status', width: 28, align: 'right' },
+              ]}
+            >
+              {rows.map((school) => {
+                const state = stateOf(school);
+                const selected = school.id === pickedId;
+                return (
+                  <Row key={school.id} selected={selected}>
+                    <NameCell name={school.name} detail={school.slug} selected={selected} onSelect={() => pick(school.id)} />
+                    <td>{plainLabel(school.subscription?.planTier ?? school.planTier ?? 'basic')}</td>
+                    <td className="text-right">
+                      <Chip tone={state.tone}>{state.label}</Chip>
+                    </td>
+                  </Row>
+                );
+              })}
+            </DataTable>
           ) : null}
-        </CardContent>
-      </Card>
+          {schools.data ? <Pager pagination={schools.data.pagination} noun="schools" onPage={setPage} /> : null}
+        </Panel>
+        {pickedId ? <SchoolDetails key={pickedId} id={pickedId} onDeleted={() => setParams({}, { replace: true })} /> : null}
+      </Split>
+      {adding ? <AddSchool onClose={() => setAdding(false)} /> : null}
+    </div>
+  );
+}
 
-      {/* School Onboarding Modal */}
-      <Modal
-        open={onboardOpen}
-        // Closing mid-request would lose the one-time password in the response.
-        onOpenChange={(open) => !onboardMutation.isPending && setOnboardOpen(open)}
-        title="Onboard New School"
-        description="Auto-creates an isolated database schema and provisions the primary School Admin account."
-      >
-        {createdResult ? (
-          <div className="space-y-4">
-            <AlertBanner
-              variant="success"
-              title="School Schema Provisioned"
-              message={`${createdResult.tenant?.name ?? 'School'} is ready. Share the login details securely with the School Admin.`}
-            />
-            {createdResult.adminCredentials ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
-                <p className="font-semibold text-slate-700">Initial School Admin Credentials</p>
-                <p className="mt-1.5">
-                  School Slug:{' '}
-                  <span className="font-mono font-semibold text-slate-900">
-                    {createdResult.tenant?.slug}
-                  </span>
-                </p>
-                <p className="mt-1">
-                  Email:{' '}
-                  <span className="font-mono font-semibold text-slate-900">
-                    {createdResult.adminCredentials.email}
-                  </span>
-                </p>
-                {createdResult.adminCredentials.temporaryPassword ? (
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <p>
-                      Temporary Password:{' '}
-                      <span className="font-mono font-semibold text-teal-800 select-all">
-                        {createdResult.adminCredentials.temporaryPassword}
-                      </span>
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void copyValue(createdResult.adminCredentials!.temporaryPassword!)}
-                    >
-                      {copiedText === createdResult.adminCredentials.temporaryPassword ? (
-                        <Check className="h-3 w-3 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                      Copy
-                    </Button>
-                  </div>
-                ) : (
-                  <p className="mt-1.5 text-amber-700">
-                    The API did not return a password for this account.
-                  </p>
-                )}
-              </div>
-            ) : null}
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {createdResult.adminCredentials ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => {
-                    const text = [
-                      `School: ${createdResult.tenant?.name ?? ''}`,
-                      `School Slug: ${createdResult.tenant?.slug ?? ''}`,
-                      `Admin Email: ${createdResult.adminCredentials?.email ?? ''}`,
-                      ...(createdResult.adminCredentials?.temporaryPassword
-                        ? [`Temporary Password: ${createdResult.adminCredentials.temporaryPassword}`]
-                        : []),
-                    ].join('\n');
-                    void copyValue(text).then((copied) => {
-                      if (copied) toast({ title: 'All Credentials Copied', variant: 'success' });
-                    });
-                  }}
-                >
-                  <Copy className="h-4 w-4" /> Copy All Credentials
-                </Button>
-              ) : null}
-              <Button className="flex-1" onClick={() => setOnboardOpen(false)}>
-                Done
-              </Button>
-            </div>
+function SchoolDetails({ id, onDeleted }: { id: string; onDeleted: () => void }) {
+  const { toast } = useToast();
+  const detail = useTenantDetail(id);
+  const save = useUpdateTenantFeatures();
+  const [edits, setEdits] = useState<Record<string, boolean>>({});
+  const [dialog, setDialog] = useState<'status' | 'delete' | null>(null);
+
+  if (detail.isLoading) return <SkeletonBlock className="h-96 rounded-2xl" />;
+  if (!detail.data) {
+    return (
+      <Panel id="school-details">
+        <AlertBanner variant="error" message={getSafeErrorMessage(detail.error)} />
+        <Button variant="outline" isLoading={detail.isFetching} onClick={() => void detail.refetch()}>
+          Try again
+        </Button>
+      </Panel>
+    );
+  }
+  const school = detail.data;
+  const plan = school.subscription;
+  const state = stateOf(school);
+  // A switch the server does not return is off.
+  const isOn = (key: string) => edits[key] ?? Boolean(school.features?.[key as TenantFeatureKey]);
+  const changed = Object.fromEntries(Object.entries(edits).filter(([key, on]) => on !== Boolean(school.features?.[key as TenantFeatureKey])));
+
+  const saveSwitches = async () => {
+    try {
+      await save.mutateAsync({ tenantId: id, features: changed });
+      setEdits({});
+      toast({ title: `Saved for ${school.name}`, variant: 'success' });
+    } catch (err) {
+      toast({ title: 'Not saved', description: getSafeErrorMessage(err), variant: 'error' });
+    }
+  };
+
+  return (
+    <Panel
+      id="school-details"
+      title={<span className="text-xl">{school.name}</span>}
+      sub={school.createdAt ? `Since ${formatDateShort(school.createdAt)}` : undefined}
+      action={<Chip tone={state.tone}>{state.label}</Chip>}
+    >
+      <Fact label="School code">{school.slug}</Fact>
+      <Fact label="Plan">{plan ? `${plainLabel(plan.planTier)}, ${formatCurrencyMinor(plan.amountMinorUnits, plan.currency)} a ${plan.billingCycle === 'yearly' ? 'year' : 'month'}` : 'None'}</Fact>
+      {plan ? <Fact label="Paid until">{formatDateShort(plan.currentPeriodEnd)}</Fact> : null}
+      <div className="flex flex-wrap gap-x-5">
+        <Link to={`/super-admin/subscriptions?school=${id}`} className="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">
+          Open billing
+        </Link>
+        <Link to={`/super-admin/ai/schools/${id}`} className="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">
+          Open AI
+        </Link>
+      </div>
+      <fieldset className="border-t border-hairline pt-3.5">
+        <legend className="sr-only">What is switched on</legend>
+        <p aria-hidden="true" className="mb-1 font-semibold">
+          What is switched on
+        </p>
+        {(Object.keys(TENANT_FEATURE_LABELS) as TenantFeatureKey[]).map((key) => (
+          <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+            {TENANT_FEATURE_LABELS[key].label}
+            <input type="checkbox" className="size-[22px] accent-brand-700" checked={isOn(key)} onChange={(e) => setEdits((now) => ({ ...now, [key]: e.target.checked }))} />
+          </label>
+        ))}
+      </fieldset>
+      <Button size="lg" className="w-full" disabled={Object.keys(changed).length === 0} isLoading={save.isPending} onClick={() => void saveSwitches()}>
+        Save changes
+      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onClick={() => setDialog('status')} className="min-h-10 cursor-pointer px-1 font-semibold text-brand-700 hover:underline">
+          {school.status === 'active' ? 'Suspend school' : 'Open school again'}
+        </button>
+        <RemoveButton onClick={() => setDialog('delete')}>Delete school</RemoveButton>
+      </div>
+      {dialog === 'status' ? <ChangeStatus school={school} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'delete' ? <DeleteSchool school={school} onClose={() => setDialog(null)} onDeleted={onDeleted} /> : null}
+    </Panel>
+  );
+}
+
+const STATUS_CHOICES = [
+  { value: 'active', label: 'Open' },
+  { value: 'suspended', label: 'Suspended' },
+  { value: 'archived', label: 'Closed' },
+] as const;
+
+function ChangeStatus({ school, onClose }: { school: SchoolTenantSummary; onClose: () => void }) {
+  const { toast } = useToast();
+  const change = useUpdateTenantStatus();
+  const [error, setError] = useState<string | null>(null);
+  const form = useForm<UpdateTenantStatusInput>({
+    resolver: zodResolver(updateTenantStatusSchema),
+    defaultValues: { status: school.status === 'active' ? 'suspended' : 'active', reason: '' },
+  });
+  const status = useWatch({ control: form.control, name: 'status' });
+  const save = async (values: UpdateTenantStatusInput) => {
+    setError(null);
+    try {
+      await change.mutateAsync({ tenantId: school.id, payload: values });
+      toast({ title: `${school.name} is now ${STATUS_CHOICES.find((s) => s.value === values.status)!.label.toLowerCase()}`, variant: 'success' });
+      onClose();
+    } catch (err) {
+      setError(applyApiErrorsToForm(err, form.setError, new Set(['status', 'reason'])));
+    }
+  };
+  return (
+    <Modal open onOpenChange={(open) => !open && !change.isPending && onClose()} title={school.name}>
+      <form onSubmit={form.handleSubmit(save)} className="space-y-4" noValidate>
+        <Choice label="Status" grow options={STATUS_CHOICES} value={status} onChange={(value) => form.setValue('status', value)} />
+        {status !== 'active' ? <Note tone="amber">Staff, students and parents cannot use the app until you open the school again. Nothing is deleted.</Note> : null}
+        <FieldWrapper label="Reason" htmlFor="sc-reason" required error={form.formState.errors.reason?.message}>
+          <Input id="sc-reason" className="h-11" placeholder="Payment is late" hasError={Boolean(form.formState.errors.reason)} {...form.register('reason')} />
+        </FieldWrapper>
+        {error ? <AlertBanner variant="error" message={error} /> : null}
+        <Button type="submit" size="lg" className="w-full" isLoading={change.isPending}>
+          Save
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
+function DeleteSchool({ school, onClose, onDeleted }: { school: SchoolTenantSummary; onClose: () => void; onDeleted: () => void }) {
+  const { toast } = useToast();
+  const remove = useDeleteTenant();
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setError(null);
+    try {
+      await remove.mutateAsync(school.id);
+      toast({ title: `${school.name} is deleted`, variant: 'success' });
+      onClose();
+      onDeleted();
+    } catch (err) {
+      setError(getSafeErrorMessage(err));
+    }
+  };
+  return (
+    <Modal open onOpenChange={(open) => !open && !remove.isPending && onClose()} title={`Delete ${school.name}?`}>
+      <div className="space-y-4">
+        <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          This removes every student, login, mark and payment of this school for good. You cannot get them back. To pause a school, suspend it instead.
+        </p>
+        <FieldWrapper label={`Type ${school.slug} to delete it`} htmlFor="sc-confirm" required>
+          <Input id="sc-confirm" className="h-11" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </FieldWrapper>
+        {error ? <AlertBanner variant="error" message={error} /> : null}
+        <div className="grid grid-cols-2 gap-2">
+          <Button size="lg" variant="outline" disabled={remove.isPending} onClick={onClose}>
+            Keep it
+          </Button>
+          <Button size="lg" variant="danger" disabled={typed.trim() !== school.slug} isLoading={remove.isPending} onClick={() => void run()}>
+            Delete for good
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+const ADD_FIELDS = new Set(Object.keys(onboardSchoolSchema.shape));
+
+function AddSchool({ onClose }: { onClose: () => void }) {
+  const { toast } = useToast();
+  const add = useOnboardTenant();
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<OnboardSchoolResult | null>(null);
+  const form = useForm<OnboardSchoolInput>({
+    resolver: zodResolver(onboardSchoolSchema),
+    defaultValues: { name: '', slug: '', planTier: 'standard', billingCycle: 'monthly', adminName: '', adminEmail: '', adminPassword: '' },
+  });
+  const { errors } = form.formState;
+  const planTier = useWatch({ control: form.control, name: 'planTier' });
+  const billingCycle = useWatch({ control: form.control, name: 'billingCycle' });
+  const save = async (values: OnboardSchoolInput) => {
+    setError(null);
+    try {
+      setCreated(await add.mutateAsync(values));
+    } catch (err) {
+      setError(applyApiErrorsToForm(err, form.setError, ADD_FIELDS));
+    }
+  };
+  const login = created?.adminCredentials;
+  const copy = async () => {
+    const text = [`School: ${created?.tenant.name ?? ''}`, `School code: ${created?.tenant.slug ?? ''}`, `Email: ${login?.email ?? ''}`, ...(login?.temporaryPassword ? [`Password: ${login.temporaryPassword}`] : [])].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: 'Login copied', variant: 'success' });
+    } catch {
+      toast({ title: 'Could not copy', description: 'Select the text and copy it yourself.', variant: 'error' });
+    }
+  };
+
+  return (
+    // Closing while it saves would lose the password, which is shown only once.
+    <Modal open onOpenChange={(open) => !open && !add.isPending && onClose()} title={created ? `${created.tenant.name} is ready` : 'Add a school'}>
+      {created ? (
+        <div className="space-y-4 text-sm">
+          <Note tone="amber">Copy this now. The password is not shown again.</Note>
+          <div className="space-y-2.5 rounded-xl bg-slate-100 p-4 select-text">
+            <Fact label="School code">{created.tenant.slug}</Fact>
+            <Fact label="Email">{login?.email}</Fact>
+            <Fact label="Password">{login?.temporaryPassword ? <strong className="font-semibold">{login.temporaryPassword}</strong> : 'The one you typed'}</Fact>
           </div>
-        ) : (
-          <form onSubmit={onboardForm.handleSubmit(handleOnboardSubmit)} className="space-y-4" noValidate>
-            {onboardBannerError ? <AlertBanner variant="error" message={onboardBannerError} /> : null}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FieldWrapper
-                label="School Name"
-                required
-                error={onboardForm.formState.errors.name?.message}
-              >
-                <Input
-                  placeholder="Sunrise Academy"
-                  hasError={Boolean(onboardForm.formState.errors.name)}
-                  {...onboardForm.register('name')}
-                />
-              </FieldWrapper>
-              <FieldWrapper
-                label="Workspace Slug"
-                required
-                error={onboardForm.formState.errors.slug?.message}
-              >
-                <Input
-                  placeholder="sunrise-academy"
-                  hasError={Boolean(onboardForm.formState.errors.slug)}
-                  {...onboardForm.register('slug')}
-                />
-              </FieldWrapper>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <FieldWrapper
-                label="Plan Tier"
-                required
-                error={onboardForm.formState.errors.planTier?.message}
-              >
-                <SelectInput {...onboardForm.register('planTier')}>
-                  <option value="basic">Basic</option>
-                  <option value="standard">Standard</option>
-                  <option value="premium">Premium</option>
-                </SelectInput>
-              </FieldWrapper>
-              <FieldWrapper
-                label="Billing Cycle"
-                required
-                error={onboardForm.formState.errors.billingCycle?.message}
-              >
-                <SelectInput {...onboardForm.register('billingCycle')}>
-                  <option value="monthly">Monthly</option>
-                  <option value="yearly">Yearly</option>
-                </SelectInput>
-              </FieldWrapper>
-              <FieldWrapper
-                label="Fee"
-                required
-                error={onboardForm.formState.errors.feeAmount?.message}
-              >
-                <Input
-                  type="number"
-                  min={0}
-                  step="any"
-                  placeholder="12000"
-                  hasError={Boolean(onboardForm.formState.errors.feeAmount)}
-                  {...onboardForm.register('feeAmount', { valueAsNumber: true })}
-                />
-              </FieldWrapper>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FieldWrapper
-                label="Primary Admin Name"
-                required
-                error={onboardForm.formState.errors.adminName?.message}
-              >
-                <Input
-                  placeholder="Principal Rao"
-                  hasError={Boolean(onboardForm.formState.errors.adminName)}
-                  {...onboardForm.register('adminName')}
-                />
-              </FieldWrapper>
-              <FieldWrapper
-                label="Primary Admin Email"
-                required
-                error={onboardForm.formState.errors.adminEmail?.message}
-              >
-                <Input
-                  type="email"
-                  placeholder="principal@sunrise.edu.in"
-                  hasError={Boolean(onboardForm.formState.errors.adminEmail)}
-                  {...onboardForm.register('adminEmail')}
-                />
-              </FieldWrapper>
-            </div>
-
-            <FieldWrapper
-              label="Admin Password (Optional)"
-              error={onboardForm.formState.errors.adminPassword?.message}
-              hint="Leave blank to generate a temporary password, shown once after creation."
-            >
-              <PasswordInput
-                placeholder="Optional initial password (min 8 chars)"
-                hasError={Boolean(onboardForm.formState.errors.adminPassword)}
-                {...onboardForm.register('adminPassword')}
-              />
-            </FieldWrapper>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={onboardMutation.isPending}
-                onClick={() => setOnboardOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" isLoading={onboardMutation.isPending}>
-                Create School Schema
-              </Button>
-            </div>
-          </form>
-        )}
-      </Modal>
-
-      {/* Feature Toggles Modal */}
-      <Modal
-        open={Boolean(featureTarget)}
-        onOpenChange={(open) => !open && setFeatureTarget(null)}
-        title={`Module Toggles — ${featureTarget?.name ?? ''}`}
-        description="Enable or disable SaaS capabilities per school plan."
-      >
-        {featuresQuery.isLoading ? (
-          <div className="space-y-3">
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
-          </div>
-        ) : !featuresQuery.data ? (
-          <div className="space-y-3">
-            <AlertBanner variant="error" message={getSafeErrorMessage(featuresQuery.error)} />
-            <Button
-              variant="outline"
-              isLoading={featuresQuery.isFetching}
-              onClick={() => void featuresQuery.refetch()}
-            >
-              Try Again
+          <p className="text-slate-600">Give it only to the school admin. They can change the password under Settings.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="lg" variant="outline" onClick={onClose}>
+              Done
             </Button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {(Object.keys(TENANT_FEATURE_LABELS) as TenantFeatureKey[]).map((key) => {
-              const meta = TENANT_FEATURE_LABELS[key];
-              const Icon = meta.icon;
-              const checked = Boolean(activeFeatureMap[key]);
-              return (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 p-3.5"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 rounded-lg bg-teal-50 p-2 text-teal-700">
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">{meta.label}</p>
-                      <p className="text-xs text-slate-500">{meta.description}</p>
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={checked}
-                    ariaLabel={meta.label}
-                    onCheckedChange={(val) =>
-                      setLocalFeatures((prev) => ({ ...prev, [key]: val }))
-                    }
-                  />
-                </div>
-              );
-            })}
-            <div className="flex justify-end gap-2 pt-3">
-              <Button variant="outline" onClick={() => setFeatureTarget(null)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => void handleSaveFeatures()}
-                disabled={Object.keys(changedFeatures).length === 0}
-                isLoading={featuresMutation.isPending}
-              >
-                Save Module Toggles
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Status Modal */}
-      <Modal
-        open={Boolean(statusTarget)}
-        onOpenChange={(open) => !open && setStatusTarget(null)}
-        title={`Update Status — ${statusTarget?.name ?? ''}`}
-        description="Suspend, reactivate, or archive tenant access."
-      >
-        <form onSubmit={statusForm.handleSubmit(handleStatusSubmit)} className="space-y-4" noValidate>
-          {statusBannerError ? <AlertBanner variant="error" message={statusBannerError} /> : null}
-          <FieldWrapper label="Target Status" required>
-            <SelectInput {...statusForm.register('status')}>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
-              <option value="archived">Archived</option>
-            </SelectInput>
-          </FieldWrapper>
-          <FieldWrapper
-            label="Audit Reason"
-            required
-            error={statusForm.formState.errors.reason?.message}
-          >
-            <Input
-              placeholder="e.g. SaaS subscription overdue"
-              hasError={Boolean(statusForm.formState.errors.reason)}
-              {...statusForm.register('reason')}
-            />
-          </FieldWrapper>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setStatusTarget(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={statusMutation.isPending}>
-              Apply Status
-            </Button>
-          </div>
-        </form>
-      </Modal>
-      {/* Tenant Detail Modal */}
-      <Modal
-        open={Boolean(detailTargetId)}
-        onOpenChange={(open) => !open && setDetailTargetId(null)}
-        title="School Workspace Details"
-        description="Workspace, subscription and active modules."
-      >
-        {detailQuery.isLoading ? (
-          <SkeletonBlock className="h-28" />
-        ) : detailQuery.error ? (
-          <AlertBanner variant="error" message={getSafeErrorMessage(detailQuery.error)} />
-        ) : detailQuery.data ? (
-          <div className="space-y-3 text-xs">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
-              <p>School Name: <strong className="text-slate-900">{detailQuery.data.name}</strong></p>
-              <p>Workspace Slug: <span className="font-mono font-semibold">{detailQuery.data.slug}</span></p>
-              <p>Created: {formatDateShort(detailQuery.data.createdAt)}</p>
-              <p>Status: <Badge tone={detailQuery.data.status === 'active' ? 'emerald' : 'amber'}>{detailQuery.data.status}</Badge></p>
-            </div>
-            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="font-semibold text-slate-900">Subscription</p>
-              {detailQuery.data.subscription ? (
-                <>
-                  <p>
-                    {detailQuery.data.subscription.planTier.toUpperCase()} •{' '}
-                    {detailQuery.data.subscription.status.replace('_', ' ')} •{' '}
-                    {formatCurrencyMinor(
-                      detailQuery.data.subscription.amountMinorUnits,
-                      detailQuery.data.subscription.currency,
-                    )}{' '}
-                    / {detailQuery.data.subscription.billingCycle}
-                  </p>
-                  <p>
-                    {formatDateShort(detailQuery.data.subscription.currentPeriodStart)} to{' '}
-                    {formatDateShort(detailQuery.data.subscription.currentPeriodEnd)}
-                  </p>
-                </>
-              ) : (
-                <p>No subscription on record.</p>
-              )}
-            </div>
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="font-semibold text-slate-900">Modules</p>
-              <div className="flex flex-wrap gap-1.5">
-                {(Object.keys(TENANT_FEATURE_LABELS) as TenantFeatureKey[]).map((key) => {
-                  const enabled = Boolean(detailQuery.data.features?.[key]);
-                  return (
-                    <Badge key={key} tone={enabled ? 'emerald' : 'slate'}>
-                      {TENANT_FEATURE_LABELS[key].label}: {enabled ? 'on' : 'off'}
-                    </Badge>
-                  );
-                })}
-              </div>
-            </div>
-            <Button className="w-full" onClick={() => setDetailTargetId(null)}>Close</Button>
-          </div>
-        ) : null}
-      </Modal>
-
-      {/* Delete School Confirmation Modal */}
-      <Modal
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null);
-            setDeleteConfirmSlug('');
-          }
-        }}
-        title={`Delete School — ${deleteTarget?.name ?? ''}`}
-        description="This permanently deletes the school workspace, its isolated PostgreSQL schema, all user accounts, and school records."
-      >
-        <div className="space-y-4">
-          {deleteBannerError ? <AlertBanner variant="error" message={deleteBannerError} /> : null}
-          <AlertBanner
-            variant="warning"
-            title="Irreversible Action"
-            message={`Type the school slug "${deleteTarget?.slug ?? ''}" below to confirm permanent deletion.`}
-          />
-          <FieldWrapper label="Confirm School Slug" required>
-            <Input
-              value={deleteConfirmSlug}
-              onChange={(e) => setDeleteConfirmSlug(e.target.value)}
-              placeholder={deleteTarget?.slug ?? ''}
-            />
-          </FieldWrapper>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setDeleteTarget(null);
-                setDeleteConfirmSlug('');
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={deleteConfirmSlug.trim() !== (deleteTarget?.slug ?? '')}
-              isLoading={deleteMutation.isPending}
-              onClick={() => void handleDeleteTenant()}
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete School Permanently
+            <Button size="lg" onClick={() => void copy()}>
+              <Copy className="size-4" /> Copy login
             </Button>
           </div>
         </div>
-      </Modal>
-    </div>
+      ) : (
+        <form onSubmit={form.handleSubmit(save)} className="space-y-4" noValidate>
+          <FieldWrapper label="Name of the school" htmlFor="as-name" required error={errors.name?.message}>
+            <Input id="as-name" className="h-11" hasError={Boolean(errors.name)} {...form.register('name')} />
+          </FieldWrapper>
+          <FieldWrapper label="School code" htmlFor="as-slug" required hint="Short, in small letters, like sunrise-academy. It cannot be changed later." error={errors.slug?.message}>
+            <Input id="as-slug" className="h-11" autoCapitalize="none" hasError={Boolean(errors.slug)} {...form.register('slug')} />
+          </FieldWrapper>
+          <Choice label="Plan" grow options={PLANS} value={planTier} onChange={(value) => form.setValue('planTier', value)} />
+          <Choice label="Paid" grow options={CYCLES} value={billingCycle} onChange={(value) => form.setValue('billingCycle', value)} />
+          <FieldWrapper label={billingCycle === 'yearly' ? 'Amount a year, in ₹' : 'Amount a month, in ₹'} htmlFor="as-fee" required error={errors.feeAmount?.message}>
+            <Input id="as-fee" type="number" min={0} step="any" className="h-11" hasError={Boolean(errors.feeAmount)} {...form.register('feeAmount', { valueAsNumber: true })} />
+          </FieldWrapper>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FieldWrapper label="School admin’s name" htmlFor="as-admin" required error={errors.adminName?.message}>
+              <Input id="as-admin" className="h-11" hasError={Boolean(errors.adminName)} {...form.register('adminName')} />
+            </FieldWrapper>
+            <FieldWrapper label="School admin’s email" htmlFor="as-email" required error={errors.adminEmail?.message}>
+              <Input id="as-email" type="email" className="h-11" autoComplete="off" hasError={Boolean(errors.adminEmail)} {...form.register('adminEmail')} />
+            </FieldWrapper>
+          </div>
+          <FieldWrapper label="Password" htmlFor="as-password" hint="Leave empty and we make one for you." error={errors.adminPassword?.message}>
+            <PasswordInput id="as-password" className="h-11" autoComplete="new-password" hasError={Boolean(errors.adminPassword)} {...form.register('adminPassword')} />
+          </FieldWrapper>
+          {error ? <AlertBanner variant="error" message={error} /> : null}
+          <Button type="submit" size="lg" className="w-full" isLoading={add.isPending}>
+            Add school
+          </Button>
+        </form>
+      )}
+    </Modal>
   );
 }

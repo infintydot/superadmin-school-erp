@@ -5,34 +5,62 @@
   --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-brand-50: #e8f2ed;
-  --color-brand-100: #d5e9df;
-  --color-brand-200: #b2dfd1;
-  --color-brand-600: #13685a;
-  --color-brand-700: #10483f;
-  --color-brand-800: #0c4138;
-  --color-brand-900: #092d27;
+  --color-brand-50: #e8eeff;
+  --color-brand-100: #d9e2ff;
+  --color-brand-200: #bcccff;
+  --color-brand-300: #8fa8ff;
+  --color-brand-400: #5f82f5;
+  --color-brand-500: #3f6bf0;
+  --color-brand-600: #2c5deb;
+  --color-brand-700: #2450d6;
+  --color-brand-800: #1d43b3;
+  --color-brand-900: #1b2f7a;
+  --color-brand-950: #12205a;
 
-  --color-accent: #d99a35;
-  --color-slate-50: #f6f8f7;
-  --color-slate-100: #eff3f1;
-  --color-slate-200: #e2e8e5;
-  --color-slate-300: #c7d3ce;
-  --color-slate-400: #83968f;
-  --color-slate-500: #5c7069;
-  --color-slate-600: #465d55;
-  --color-slate-700: #344b43;
-  --color-slate-800: #253b34;
-  --color-slate-900: #172b27;
-  --color-teal-50: var(--color-brand-50);
-  --color-teal-700: var(--color-brand-700);
-  --color-teal-800: var(--color-brand-800);
-  --shadow-panel: 0 1px 3px rgb(16 72 63 / 5%);
+  /* Violet from the logo: people, selections and phone headers. */
+  --color-highlight: #5f2bc9;
+  --color-highlight-soft: #ece4ff;
+  --color-accent: #0fb2cf;
 
-  --color-canvas: #f6f8f7;
+  --color-slate-50: #f8f9fd;
+  --color-slate-100: #f1f3fb;
+  --color-slate-200: #e4e7f2;
+  --color-slate-300: #cbd0e3;
+  --color-slate-400: #7d84a3;
+  --color-slate-500: #5f6685;
+  --color-slate-600: #4a5170;
+  --color-slate-700: #343b59;
+  --color-slate-800: #232945;
+  --color-slate-900: #14182b;
+
+  /* Amber and red only mean "needs attention". */
+  --color-amber-50: #fef7e8;
+  --color-amber-100: #fcefd6;
+  --color-amber-200: #f8dca8;
+  --color-amber-300: #f3c87e;
+  --color-amber-400: #e6ae55;
+  --color-amber-500: #d99a35;
+  --color-amber-600: #a9711a;
+  --color-amber-700: #875610;
+  --color-amber-800: #6b4206;
+  --color-amber-900: #4d3005;
+  --color-amber-950: #2f1d02;
+  --color-rose-50: #fbe9eb;
+  --color-rose-100: #f7d5d9;
+  --color-rose-200: #efb3ba;
+  --color-rose-300: #e28590;
+  --color-rose-400: #d35a69;
+  --color-rose-500: #c73a4c;
+  --color-rose-600: #b42336;
+  --color-rose-700: #961c2b;
+  --color-rose-800: #7a1824;
+  --color-rose-900: #5f141d;
+  --shadow-panel: 0 1px 2px rgb(20 24 43 / 4%);
+
+  --color-canvas: #f8f9fd;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f6f8f7;
-  --color-hairline: #e2e8e5;
+  --color-surface-subtle: #f1f3fb;
+  --color-hairline: #e4e7f2;
 }
 
 @layer base {
@@ -73,6 +101,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Receipts and payslips print on their own, without the page around them. */
+@media print {
+  body:has(.print-area) * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+}
+
 /* Mobile PWA safe-area spacing */
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
@@ -95,4 +139,9 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #98a2b3;
+}
+
+/* Unlayered so it overrides the padding utilities on table cells. */
+[data-density='compact'] :is(td, th) {
+  padding-block: 0.25rem;
 }

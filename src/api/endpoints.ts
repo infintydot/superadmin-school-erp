@@ -21,7 +21,6 @@ export const API_ENDPOINTS = {
     tenantStatus: (tenantId: string) => `/api/v1/super-admin/tenants/${tenantId}/status`,
     tenantSubscription: (tenantId: string) => `/api/v1/super-admin/tenants/${tenantId}/subscription`,
     tenantFeatures: (tenantId: string) => `/api/v1/super-admin/tenants/${tenantId}/features`,
-    dueSubscriptions: '/api/v1/super-admin/subscriptions/due',
     enforceOverdue: '/api/v1/super-admin/subscriptions/enforce-overdue',
     auditLogs: '/api/v1/super-admin/audit-logs',
     maintenanceNotices: '/api/v1/super-admin/maintenance-notices',

@@ -1,15 +1,14 @@
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Coins, IndianRupee, MessagesSquare, TrendingUp } from 'lucide-react';
 import { getSafeErrorMessage } from '@/api/errors';
-import { RangePicker, RankedBars } from '@/shared/components/charts/UsageCharts';
 import { formatCalendarDate, formatCount } from '@/shared/components/charts/usageFormat';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
-import { Badge } from '@/shared/components/ui/Badge';
-import { Card, CardContent, CardHeader } from '@/shared/components/ui/Card';
-import { PageHeader, SkeletonBlock, StatCard } from '@/shared/components/ui/DataDisplay';
-import { FEATURE_LABELS, formatRupees, rangeOptions, STATUS } from '../aiDisplay';
+import { PageHeader, SkeletonBlock } from '@/shared/components/ui/DataDisplay';
+import { Chip, DataTable, EmptyLine, Fact, ListFoot, Meter, NameCell, Panel, Row, Split } from '@/shared/components/ui/Kit';
+import { FEATURE_LABELS, formatRupees, STATUS } from '../aiDisplay';
 import { ApiKeyCard } from '../components/ApiKeyCard';
 import { PlanCard } from '../components/PlanCard';
+import { RangeSelect } from '../components/RangeSelect';
 import { SchoolAiSwitch } from '../components/SchoolAiSwitch';
 import { SetupChecklist } from '../components/SetupChecklist';
 import { UsageTrendCard } from '../components/UsageTrendCard';
@@ -22,141 +21,149 @@ export function AiSchoolPage() {
   const [range, setRange] = useRangeParam();
   const query = useSchoolAi(tenantId, range);
   const data = query.data;
-
   return (
-    <div className="space-y-6">
-      <Link
-        to={`/super-admin/ai?range=${range}`}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"
-      >
-        <ArrowLeft className="h-4 w-4" /> All schools
-      </Link>
+    <div className="space-y-5">
+      <PageHeader
+        title={data?.school.name ?? 'AI for this school'}
+        badge={data && data.school.aiStatus !== 'live' ? <Chip tone={STATUS[data.school.aiStatus].tone}>{STATUS[data.school.aiStatus].label}</Chip> : undefined}
+        actions={
+          <>
+            <Link to={`/super-admin/ai?range=${range}`} className="inline-flex h-11 items-center rounded-[10px] border border-slate-300 bg-white px-4 text-sm font-semibold text-brand-700 hover:bg-slate-50">
+              All schools
+            </Link>
+            <RangeSelect value={range} contractLabel="This plan" onChange={setRange} />
+          </>
+        }
+      />
       {query.error ? <AlertBanner variant="error" message={getSafeErrorMessage(query.error)} /> : null}
-      {data ? (
-        <>
-          <PageHeader
-            title={data.school.name}
-            subtitle={`AI key, switch, plan and usage. Showing ${formatCalendarDate(data.window.from)} to ${formatCalendarDate(data.window.to)}.`}
-            badge={<Badge tone={STATUS[data.school.aiStatus].tone}>{STATUS[data.school.aiStatus].label}</Badge>}
-            actions={
-              <>
-                <span className="mr-2 flex items-center gap-2 text-sm text-slate-700">
-                  AI
-                  <SchoolAiSwitch tenantId={tenantId} name={data.school.name} enabled={data.school.settings.enabled} />
-                </span>
-                <RangePicker value={range} options={rangeOptions('This contract')} onChange={setRange} />
-              </>
-            }
-          />
-          <SchoolAiDetails data={data} />
-        </>
-      ) : query.isLoading ? (
-        <SkeletonBlock className="h-96" />
-      ) : null}
+      {data ? <Details data={data} /> : query.isLoading ? <SkeletonBlock className="h-96 rounded-2xl" /> : null}
     </div>
   );
 }
 
-function SchoolAiDetails({ data }: { data: SchoolAiAnalytics }) {
-  const { school, platform } = data;
-  const { settings } = school;
+function Details({ data }: { data: SchoolAiAnalytics }) {
+  const { school, platform, forecast } = data;
+  const { settings, plan } = school;
   const update = useUpdateSchoolAi(school.tenantId);
   const test = useTestSchoolAi(school.tenantId);
+  const left = school.marginToDateInr;
+  const period = `${formatCalendarDate(data.window.from)} to ${formatCalendarDate(data.window.to)}`;
 
   return (
     <>
       {school.aiStatus === 'live' ? null : <SetupChecklist data={data} />}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="AI cost"
-          value={formatRupees(school.period.costInr)}
-          subtext="Paid to Google in this period"
-          icon={<IndianRupee className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Credits used"
-          value={formatCount(school.period.credits)}
-          subtext="In this period"
-          icon={<Coins className="h-4 w-4" />}
-        />
-        <StatCard
-          label="AI requests"
-          value={formatCount(school.period.requests)}
-          subtext="In this period"
-          icon={<MessagesSquare className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Margin to date"
-          value={formatRupees(school.marginToDateInr)}
-          subtext={school.plan ? 'Net price minus cost, this contract' : 'Set a plan to see this'}
-          icon={<TrendingUp className="h-4 w-4" />}
-          tone={school.marginToDateInr !== null && school.marginToDateInr < 0 ? 'rose' : 'teal'}
-        />
-      </div>
-
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <ApiKeyCard
-          id="school-api-key"
-          title="API key for this school"
-          description="With its own key, this school's use shows separately in your Google account."
-          hint={settings.apiKeyHint}
-          badge={
-            settings.keySource === 'school'
-              ? { label: `Own key ••••${settings.apiKeyHint}`, tone: 'emerald' }
-              : settings.keySource === 'platform'
-                ? { label: 'Uses the default key', tone: 'teal' }
-                : { label: 'No key', tone: 'amber' }
-          }
-          canTest={settings.keySource !== 'none'}
-          lastCheck={settings.lastCheck}
-          encryptionKeyConfigured={platform.encryptionKeyConfigured}
-          removeWarning={
-            platform.apiKeyConfigured
-              ? `${school.name} will use your default key instead, and its cost moves to that key.`
-              : `There is no default key, so AI stops for ${school.name} until you add one.`
-          }
-          onSave={(apiKey) => update.mutateAsync({ apiKey })}
-          onTest={() => test.mutateAsync(undefined)}
-          onRemove={() => update.mutateAsync({ apiKey: null })}
-        />
-        <PlanCard school={school} forecast={data.forecast} />
-      </div>
-
-      <UsageTrendCard trend={data.trend} window={data.window} />
-
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Cost by feature" description="What the AI was used for." />
-          <CardContent>
-            <RankedBars
-              items={data.byFeature.map((row) => ({
-                key: row.feature,
-                label: FEATURE_LABELS[row.feature] ?? row.feature,
-                value: row.costInr,
-                hint: `${formatCount(row.requests)} requests, ${formatCount(row.credits)} credits`,
-              }))}
-              format={formatRupees}
-              emptyText="No AI use in this period."
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader title="Cost by model" description="Tokens are the units Google bills in." />
-          <CardContent>
-            <RankedBars
-              items={data.byModel.map((row) => ({
-                key: row.model,
-                label: row.model,
-                value: row.costInr,
-                hint: `${formatCount(row.inputTokens)} tokens in, ${formatCount(row.outputTokens)} out`,
-              }))}
-              format={formatRupees}
-              emptyText="No AI use in this period."
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <Split className="lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
+        <div className="min-w-0 space-y-6">
+          {plan ? (
+            <Panel title="Yearly credits">
+              <p className="flex flex-wrap items-baseline gap-x-3">
+                <span className="font-display text-[40px] leading-tight font-bold tracking-tight">{plan.percentUsed}% used</span>
+                <span className="text-slate-600">
+                  {formatCount(plan.creditsUsed)} of {formatCount(plan.creditAllowance)} credits, until {formatCalendarDate(plan.contractEnd)}
+                </span>
+              </p>
+              <Meter className="h-4" percent={plan.percentUsed} warn={plan.percentUsed >= 80} label={`${plan.percentUsed} percent of the yearly credits are used`} />
+              {forecast ? (
+                <p className={forecast.runsOutOn ? 'font-semibold text-amber-800' : 'text-slate-600'}>
+                  {forecast.runsOutOn
+                    ? `At this pace the credits run out on ${formatCalendarDate(forecast.runsOutOn)}, before the year ends.`
+                    : 'At this pace the credits last until the end of the year.'}
+                </p>
+              ) : null}
+            </Panel>
+          ) : null}
+          <UsageTrendCard trend={data.trend} window={data.window} />
+          <CostTable
+            title="Cost by feature"
+            sub={period}
+            first="Used for"
+            rows={data.byFeature.map((row) => ({ key: row.feature, name: FEATURE_LABELS[row.feature] ?? row.feature, cells: [formatCount(row.requests), formatCount(row.credits), formatRupees(row.costInr)] }))}
+            headings={['Requests', 'Credits', 'Cost']}
+            total={formatRupees(school.period.costInr)}
+          />
+          <CostTable
+            title="Cost by model"
+            sub="Tokens are the units Google charges for."
+            first="Model"
+            rows={data.byModel.map((row) => ({ key: row.model, name: row.model, cells: [formatCount(row.inputTokens), formatCount(row.outputTokens), formatRupees(row.costInr)] }))}
+            headings={['Tokens in', 'Tokens out', 'Cost']}
+          />
+        </div>
+        <div className="min-w-0 space-y-6">
+          <Panel title="This school">
+            <SchoolAiSwitch tenantId={school.tenantId} name={school.name} enabled={settings.enabled} />
+            {plan ? (
+              <div className="space-y-3 border-t border-hairline pt-3.5">
+                <Fact label="Price without tax">{formatRupees(plan.netInr)}</Fact>
+                <Fact label={`Tax, ${plan.taxPercent}%`}>{formatRupees(plan.taxInr)}</Fact>
+                <Fact label="AI cost so far">{formatRupees(school.contract.costInr)}</Fact>
+                <div className="flex items-baseline justify-between gap-3">
+                  <strong className="font-semibold">Left over</strong>
+                  <span className={`font-display text-2xl font-bold ${left !== null && left < 0 ? 'text-rose-700' : ''}`}>{formatRupees(left)}</span>
+                </div>
+              </div>
+            ) : null}
+          </Panel>
+          {/* Saved values become the form's new starting values. */}
+          <PlanCard key={JSON.stringify(plan && [plan.creditAllowance, plan.priceAmountInr, plan.contractStart, plan.contractEnd, plan.status])} tenantId={school.tenantId} plan={plan} />
+          <ApiKeyCard
+            id="school-api-key"
+            title="Key"
+            description={
+              settings.keySource === 'school'
+                ? 'This school uses its own key.'
+                : settings.keySource === 'platform'
+                  ? 'Uses the default key. Add one only if this school pays for AI itself.'
+                  : 'There is no key yet. Add one here, or a default key for all schools.'
+            }
+            hint={settings.apiKeyHint}
+            canTest={settings.keySource !== 'none'}
+            lastCheck={settings.lastCheck}
+            encryptionKeyConfigured={platform.encryptionKeyConfigured}
+            removeWarning={platform.apiKeyConfigured ? `${school.name} then uses your default key, and you pay for it.` : `There is no default key, so AI stops for ${school.name} until you add one.`}
+            onSave={(apiKey) => update.mutateAsync({ apiKey })}
+            onTest={() => test.mutateAsync(undefined)}
+            onRemove={() => update.mutateAsync({ apiKey: null })}
+          />
+        </div>
+      </Split>
     </>
+  );
+}
+
+function CostTable({
+  title,
+  sub,
+  first,
+  headings,
+  rows,
+  total,
+}: {
+  title: string;
+  sub: string;
+  first: string;
+  headings: [string, string, string];
+  rows: Array<{ key: string; name: string; cells: ReactNode[] }>;
+  total?: string;
+}) {
+  return (
+    <Panel flush title={title} sub={sub}>
+      {rows.length === 0 ? <EmptyLine>No AI use in this period.</EmptyLine> : null}
+      {rows.length > 0 ? (
+        <DataTable min={480} columns={[{ label: first, width: 40 }, ...headings.map((label) => ({ label, width: 20, align: 'right' as const }))]}>
+          {rows.map((row) => (
+            <Row key={row.key}>
+              <NameCell name={row.name} />
+              {row.cells.map((cell, i) => (
+                <td key={headings[i]} className="text-right">
+                  {cell}
+                </td>
+              ))}
+            </Row>
+          ))}
+        </DataTable>
+      ) : null}
+      {total && rows.length > 0 ? <ListFoot action={<strong className="font-semibold text-slate-900">{total}</strong>}>Total</ListFoot> : null}
+    </Panel>
   );
 }

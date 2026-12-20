@@ -1,7 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#10483f"/>
-  <path d="M256 124L96 196L256 268L416 196L256 124Z" fill="#f6f8f7"/>
-  <path d="M152 240V326C152 356 198.6 384 256 384C313.4 384 360 356 360 326V240L256 286.8L152 240Z" fill="#e8f2ed"/>
-  <path d="M396 206V312" stroke="#f6f8f7" stroke-width="20" stroke-linecap="round"/>
-  <circle cx="396" cy="332" r="18" fill="#d99a35"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2C5DEB"/>
+      <stop offset="0.35" stop-color="#0FB2CF"/>
+      <stop offset="0.65" stop-color="#7638E9"/>
+      <stop offset="1" stop-color="#E6409E"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <path d="M350 190C332 156 298 140 257 140C203 140 166 165 166 203C166 246 210 251 257 259C306 267 350 275 350 317C350 355 311 378 257 378C212 378 177 361 161 326" stroke="#fff" stroke-width="54" stroke-linecap="round" transform="translate(256 259) scale(1.05) translate(-256 -259)"/>
 </svg>
