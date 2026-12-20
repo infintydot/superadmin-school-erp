@@ -1,6 +1,6 @@
-# School ERP: Platform Owner Portal
+# Schoster: Platform Owner Portal
 
-The web app platform owners use to run the School ERP service: onboard schools, manage their plans and modules, and review platform security.
+The web app platform owners use to run the Schoster service: onboard schools, manage their plans and modules, and review platform security.
 
 Only accounts with the `SUPER_ADMIN` role can use it. School staff, students and parents sign in through the separate school portal.
 
@@ -53,7 +53,7 @@ The defaults work without a `.env` file. To change them, copy `.env.example` to 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `VITE_API_PROXY_TARGET` | `http://localhost:3000` | Backend that the dev server forwards `/api` and `/health` to. Not used by the production build. |
-| `VITE_APP_NAME` | `School ERP · Platform Owner` | App name in the PWA manifest |
+| `VITE_APP_NAME` | `Schoster · Platform Owner` | App name in the PWA manifest |
 
 Never put backend credentials or other secrets in this app. Vite can expose `VITE_` variables to the browser.
 

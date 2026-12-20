@@ -30,8 +30,8 @@ export function ConfirmDeleteModal({
         {error ? <AlertBanner variant="error" message={error} /> : null}
         <AlertBanner
           variant="warning"
-          title="Confirm Deletion"
-          message={`Are you sure you want to permanently delete "${itemName}"? This action cannot be undone.`}
+          title={itemName}
+          message="This cannot be undone."
         />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

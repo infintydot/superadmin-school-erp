@@ -1,9 +1,9 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatAxisCount, formatBucket } from './usageFormat';
 
-const SERIES = '#13685a';
-const GRID = '#e2e8e5';
-const AXIS_TICK = { fontSize: 12, fill: '#5c7069' };
+const SERIES = '#2c5deb';
+const GRID = '#e4e7f2';
+const AXIS_TICK = { fontSize: 12, fill: '#5f6685' };
 
 type NumberKey<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T] & string;
 
@@ -48,9 +48,9 @@ export function UsageTrendChart<T extends { date: string }>({
             allowDecimals={data.some((point) => !Number.isInteger(point.value))}
           />
           <Tooltip
-            cursor={{ fill: 'rgb(16 72 63 / 6%)' }}
+            cursor={{ fill: 'rgb(36 80 214 / 6%)' }}
             contentStyle={{ borderRadius: 8, borderColor: GRID, fontSize: 13 }}
-            itemStyle={{ color: '#172b27' }}
+            itemStyle={{ color: '#14182b' }}
             labelFormatter={(date) => formatBucket(String(date))}
             formatter={(value) => [format(Number(value)), label]}
           />
@@ -82,95 +82,3 @@ export function UsageTrendChart<T extends { date: string }>({
   );
 }
 
-export interface RankedItem {
-  key: string;
-  label: string;
-  value: number;
-  /** A short note under the label, such as how many students asked. */
-  hint?: string;
-}
-
-/** A ranked list with a bar for each item. Every value is printed, so it needs no axis. */
-export function RankedBars({
-  items,
-  format,
-  emptyText,
-}: {
-  items: RankedItem[];
-  format: (value: number) => string;
-  emptyText: string;
-}) {
-  if (items.length === 0) return <p className="py-6 text-center text-sm text-slate-500">{emptyText}</p>;
-  const largest = Math.max(...items.map((item) => item.value), 0);
-  return (
-    <ol className="space-y-3.5">
-      {items.map((item) => (
-        <li key={item.key}>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 text-slate-800">
-              {item.label}
-              {item.hint ? <span className="ml-2 text-xs text-slate-500">{item.hint}</span> : null}
-            </span>
-            <span className="tabular-nums shrink-0 font-medium text-slate-900">{format(item.value)}</span>
-          </div>
-          <div className="mt-1.5 h-2 rounded-r bg-brand-50" aria-hidden>
-            <div
-              className="h-full rounded-r bg-brand-600"
-              style={{ width: `${largest > 0 ? Math.max(1, (item.value / largest) * 100) : 0}%` }}
-            />
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** How much of a yearly allowance is used. The colour follows how close it is to the limit; the text says it too. */
-export function AllowanceMeter({ percentUsed, label }: { percentUsed: number; label: string }) {
-  const [track, fill] =
-    percentUsed >= 95
-      ? ['bg-rose-100', 'bg-rose-600']
-      : percentUsed >= 80
-        ? ['bg-amber-100', 'bg-amber-500']
-        : ['bg-brand-100', 'bg-brand-600'];
-  return (
-    <div
-      role="meter"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.min(100, percentUsed)}
-      aria-valuetext={`${percentUsed}% used`}
-      className={`h-2 overflow-hidden rounded-full ${track}`}
-    >
-      <div className={`h-full rounded-full ${fill}`} style={{ width: `${Math.min(100, percentUsed)}%` }} />
-    </div>
-  );
-}
-
-/** One row of buttons that sets the period for everything below it. */
-export function RangePicker<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: ReadonlyArray<{ value: T; label: string }>;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="group" aria-label="Period" className="inline-flex flex-wrap gap-1 rounded-lg border border-hairline bg-slate-100/70 p-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-          className="cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:text-slate-900 aria-pressed:bg-white aria-pressed:font-semibold aria-pressed:text-brand-700 aria-pressed:shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}

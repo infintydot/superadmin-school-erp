@@ -4,24 +4,24 @@ import { Loader2 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium tracking-[-0.01em] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99] cursor-pointer select-none',
+  'inline-flex items-center justify-center gap-1.5 rounded-[10px] font-semibold whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99] cursor-pointer select-none',
   {
     variants: {
       variant: {
         primary:
-          'bg-brand-700 text-white shadow-[0_1px_2px_rgba(9,45,39,0.22),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-brand-800',
+          'bg-brand-700 text-white hover:bg-brand-800',
         secondary:
-          'bg-brand-50 text-brand-700 border border-brand-200 hover:bg-brand-100',
+          'bg-brand-50 text-brand-700 hover:bg-brand-100',
         outline:
-          'border border-slate-200 bg-white text-slate-700 shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300',
+          'border border-slate-300 bg-white text-brand-700 hover:bg-slate-50 hover:border-slate-400',
         ghost: 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900',
         danger:
-          'bg-rose-600 text-white shadow-[0_1px_2px_rgba(190,18,60,0.2)] hover:bg-rose-700',
+          'bg-rose-600 text-white hover:bg-rose-700',
       },
       size: {
-        sm: 'h-8 px-2.5 text-xs',
-        md: 'h-9 px-3.5 text-[13px]',
-        lg: 'h-10 px-4 text-sm',
+        sm: 'h-9 px-3 text-[13px]',
+        md: 'h-10 px-4 text-sm',
+        lg: 'h-11 px-5 text-sm',
       },
     },
     defaultVariants: {

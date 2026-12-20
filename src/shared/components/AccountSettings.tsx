@@ -8,11 +8,10 @@ import { API_ENDPOINTS } from '@/api/endpoints';
 import { ApiError, getSafeErrorMessage } from '@/api/errors';
 import { useToast } from '@/app/providers/ToastContext';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
-import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
-import { Card, CardContent, CardHeader } from '@/shared/components/ui/Card';
 import { SkeletonBlock } from '@/shared/components/ui/DataDisplay';
 import { FieldWrapper, Input, PasswordInput } from '@/shared/components/ui/FormControls';
+import { Chip, Panel } from '@/shared/components/ui/Kit';
 import { formatDateTime } from '@/shared/lib/formatters';
 
 const auth = API_ENDPOINTS.auth;
@@ -45,23 +44,21 @@ export function DisplayNameCard({
     try {
       await apiRequest(auth.updateUser, { method: 'POST', body: values });
       await onSaved();
-      toast({ title: 'Display name updated', variant: 'success' });
+      toast({ title: 'Name saved', variant: 'success' });
     } catch (err) {
       setError(getSafeErrorMessage(err));
     }
   };
 
   return (
-    <Card>
-      <CardHeader title="Display Name" description="The name shown on your own account." />
-      <CardContent>
+    <Panel title="Your name">
         <form onSubmit={form.handleSubmit(save)} className="max-w-md space-y-4" noValidate>
           {error ? <AlertBanner variant="error" message={error} /> : null}
           <FieldWrapper
-            label="Display name"
+            label="Name"
             htmlFor="display-name"
             error={errors.name?.message}
-            hint="Official records and your sign-in email do not change. Ask an administrator to correct those."
+            hint="Your sign-in email stays the same."
           >
             <Input
               id="display-name"
@@ -71,11 +68,10 @@ export function DisplayNameCard({
             />
           </FieldWrapper>
           <Button type="submit" disabled={!isDirty} isLoading={isSubmitting}>
-            Save Name
+            Save name
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </Panel>
   );
 }
 
@@ -139,12 +135,7 @@ export function ChangePasswordCard({ userId }: { userId: string }) {
   };
 
   return (
-    <Card>
-      <CardHeader
-        title="Change Password"
-        description="Replace any temporary password you were given with one only you know."
-      />
-      <CardContent>
+    <Panel title="Change password" sub="Replace a password you were given with one only you know.">
         <form onSubmit={form.handleSubmit(save)} className="max-w-md space-y-4" noValidate>
           {error ? <AlertBanner variant="error" message={error} /> : null}
           <FieldWrapper
@@ -173,7 +164,7 @@ export function ChangePasswordCard({ userId }: { userId: string }) {
             />
           </FieldWrapper>
           <FieldWrapper
-            label="Confirm new password"
+            label="New password again"
             htmlFor="confirm-password"
             error={errors.confirmPassword?.message}
           >
@@ -184,16 +175,15 @@ export function ChangePasswordCard({ userId }: { userId: string }) {
               {...form.register('confirmPassword')}
             />
           </FieldWrapper>
-          <label className="flex items-center gap-2 text-[13px] text-slate-700">
-            <input type="checkbox" {...form.register('revokeOtherSessions')} />
+          <label className="flex min-h-10 items-center gap-2.5">
+            <input type="checkbox" className="size-5 accent-brand-700" {...form.register('revokeOtherSessions')} />
             Sign out my other devices
           </label>
           <Button type="submit" isLoading={isSubmitting}>
-            Change Password
+            Change password
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </Panel>
   );
 }
 
@@ -270,22 +260,19 @@ export function SignedInDevicesCard({ userId }: { userId: string }) {
   const onlyThisDevice = devices.data !== undefined && devices.data.length <= 1;
 
   return (
-    <Card>
-      <CardHeader
-        title="Signed-in Devices"
-        description="A signed-out device can keep working for up to 5 minutes."
+    <Panel
+        title="Where you are signed in"
+        sub="A device you sign out can keep working for up to 5 minutes."
         action={
           <Button
-            size="sm"
             variant="outline"
             disabled={revoke.isPending || onlyThisDevice}
             onClick={() => revoke.mutate(undefined)}
           >
-            Sign Out Other Devices
+            Sign out the others
           </Button>
         }
-      />
-      <CardContent>
+      >
         {devices.isLoading ? (
           <SkeletonBlock className="h-14" />
         ) : needsRecentSignIn ? (
@@ -303,31 +290,29 @@ export function SignedInDevicesCard({ userId }: { userId: string }) {
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-slate-900">
+                  <p className="font-semibold">
                     {describeDevice(device.userAgent)}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {device.ipAddress ? `${device.ipAddress} • ` : ''}Signed in{' '}
+                  <p className="text-slate-600">
+                    {device.ipAddress ? `${device.ipAddress}. ` : ''}Signed in{' '}
                     {formatDateTime(device.createdAt)}
                   </p>
                 </div>
                 {device.isCurrent ? (
-                  <Badge tone="emerald">This device</Badge>
+                  <Chip tone="blue">This device</Chip>
                 ) : (
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={revoke.isPending}
                     onClick={() => revoke.mutate(device.token)}
                   >
-                    Sign Out
+                    Sign out
                   </Button>
                 )}
               </li>
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+    </Panel>
   );
 }

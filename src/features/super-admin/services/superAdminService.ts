@@ -1,6 +1,5 @@
 import { apiRequest, apiRequestWithMeta, type Pagination } from '@/api/client';
 import { API_ENDPOINTS } from '@/api/endpoints';
-import type { TenantFeatures } from '@/shared/types/auth';
 import type {
   MaintenanceNoticeInput,
   OnboardSchoolInput,
@@ -10,7 +9,6 @@ import type {
 import type {
   AuditLogEntry,
   AuditLogQuery,
-  DueSubscriptionItem,
   HealthReadiness,
   MaintenanceNotice,
   OnboardSchoolResult,
@@ -19,17 +17,6 @@ import type {
   SuperAdminOverview,
   TenantListQuery,
 } from '../types/superAdminTypes';
-
-function extractList<T>(raw: unknown, keys: string[]): T[] {
-  if (Array.isArray(raw)) return raw as T[];
-  if (raw && typeof raw === 'object') {
-    const rec = raw as Record<string, unknown>;
-    for (const k of keys) {
-      if (Array.isArray(rec[k])) return rec[k] as T[];
-    }
-  }
-  return [];
-}
 
 function toPaged<T>(items: T[], pagination?: Pagination): Paged<T> {
   return {
@@ -191,32 +178,11 @@ export const superAdminService = {
     });
   },
 
-  async getTenantFeatures(tenantId: string): Promise<TenantFeatures> {
-    const raw = await apiRequest<{ features?: TenantFeatures } | TenantFeatures>(
-      API_ENDPOINTS.superAdmin.tenantFeatures(tenantId),
-    );
-    if (
-      raw &&
-      typeof raw === 'object' &&
-      'features' in raw &&
-      raw.features &&
-      typeof raw.features === 'object'
-    ) {
-      return raw.features;
-    }
-    return raw as TenantFeatures;
-  },
-
   async updateTenantFeatures(tenantId: string, features: Record<string, boolean>): Promise<void> {
     await apiRequest<unknown>(API_ENDPOINTS.superAdmin.tenantFeatures(tenantId), {
       method: 'PUT',
       body: { features },
     });
-  },
-
-  async listDueSubscriptions(): Promise<DueSubscriptionItem[]> {
-    const raw = await apiRequest<unknown>(API_ENDPOINTS.superAdmin.dueSubscriptions);
-    return extractList<DueSubscriptionItem>(raw, ['subscriptions', 'tenants', 'items']);
   },
 
   async enforceOverdue(): Promise<{ suspendedCount: number; suspendedTenantIds: string[] }> {

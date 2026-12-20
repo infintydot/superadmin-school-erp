@@ -55,20 +55,6 @@ export interface SchoolTenantSummary {
   features?: TenantFeatures;
 }
 
-export interface DueSubscriptionItem {
-  id: string;
-  tenantId: string;
-  planTier: 'basic' | 'standard' | 'premium';
-  billingCycle: 'monthly' | 'yearly';
-  status: string;
-  amountMinorUnits: number;
-  currency: string;
-  currentPeriodStart: string;
-  currentPeriodEnd: string;
-  autoSuspendAt?: string | null;
-  updatedAt?: string;
-}
-
 export interface OnboardSchoolResult {
   tenant: SchoolTenantSummary;
   adminCredentials?: {

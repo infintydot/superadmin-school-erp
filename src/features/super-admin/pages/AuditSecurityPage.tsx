@@ -1,250 +1,209 @@
-import { useDeferredValue, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Megaphone, ShieldCheck } from 'lucide-react';
-import { useToast } from '@/app/providers/ToastContext';
+import { Send } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { getSafeErrorMessage } from '@/api/errors';
+import { useToast } from '@/app/providers/ToastContext';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
-import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
-import { Card, CardContent, CardHeader } from '@/shared/components/ui/Card';
 import { PageHeader, SkeletonBlock } from '@/shared/components/ui/DataDisplay';
 import { FieldWrapper, Input, SelectInput, Textarea } from '@/shared/components/ui/FormControls';
+import { Chip, Choice, DataTable, EmptyLine, NameCell, Note, Panel, Row, Split } from '@/shared/components/ui/Kit';
 import { Modal } from '@/shared/components/ui/Modal';
 import { Pager } from '@/shared/components/ui/Pager';
-import { formatDateTime } from '@/shared/lib/formatters';
-import {
-  useAuditLogs,
-  useCreateMaintenanceNotice,
-  useMaintenanceNotices,
-  useSystemReadiness,
-} from '../hooks/useSuperAdmin';
-import {
-  maintenanceNoticeSchema,
-  type MaintenanceNoticeInput,
-} from '../schemas/superAdminSchemas';
+import { formatDateShort, formatDateTime } from '@/shared/lib/formatters';
+import { plainLabel, plural } from '@/shared/lib/labels';
+import { EVENT_FILTERS, eventLabel } from '../billing';
+import { useAllTenants, useAuditLogs, useCreateMaintenanceNotice, useMaintenanceNotices, useSuperAdminOverview } from '../hooks/useSuperAdmin';
+import { maintenanceNoticeSchema, type MaintenanceNoticeInput } from '../schemas/superAdminSchemas';
+import type { AuditLogEntry } from '../types/superAdminTypes';
+
+const KINDS = [
+  { value: 'info', label: 'Info' },
+  { value: 'maintenance', label: 'Planned work' },
+  { value: 'critical', label: 'Critical' },
+] as const;
+
+function doneBy(event: AuditLogEntry): string {
+  const who = event.actorEmail === 'SUPER_ADMIN' ? 'By owner' : event.actorEmail ? `By ${plainLabel(event.actorEmail.toLowerCase())}` : 'By the system';
+  return event.ipAddress ? `${who}, from ${event.ipAddress}` : who;
+}
 
 export function AuditSecurityPage() {
-  const { toast } = useToast();
-  const [page, setPage] = useState(1);
-  const [action, setAction] = useState('');
-  const [failuresOnly, setFailuresOnly] = useState(false);
-  const auditQuery = useAuditLogs({
-    page,
-    limit: 25,
-    action: useDeferredValue(action.trim()),
-    minStatusCode: failuresOnly ? 400 : undefined,
-  });
-  const readinessQuery = useSystemReadiness();
-  const noticesQuery = useMaintenanceNotices();
-  const createNotice = useCreateMaintenanceNotice();
-  const [noticeError, setNoticeError] = useState<string | null>(null);
-  const [pendingNotice, setPendingNotice] = useState<MaintenanceNoticeInput | null>(null);
-
-  const form = useForm<MaintenanceNoticeInput>({
-    resolver: zodResolver(maintenanceNoticeSchema),
-    defaultValues: { title: '', message: '', severity: 'info' },
-  });
-
-  const publishNotice = async () => {
-    if (!pendingNotice) return;
-    setNoticeError(null);
-    try {
-      await createNotice.mutateAsync(pendingNotice);
-      form.reset();
-      toast({
-        title: 'Maintenance Notice Published',
-        description: 'Added to the announcements of every active school.',
-        variant: 'success',
-      });
-    } catch (err) {
-      setNoticeError(getSafeErrorMessage(err));
-    }
-    setPendingNotice(null);
-  };
-
-  const databaseOk = !readinessQuery.isError && Boolean(readinessQuery.data?.database?.ok);
-
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Governance"
-        title="Security & Audit Logs"
-        subtitle="Cross-tenant administrative activity, security events, and global platform notices."
-        badge={
-          <Badge tone={databaseOk ? 'emerald' : readinessQuery.isPending ? 'amber' : 'rose'}>
-            System {databaseOk ? 'Operational' : readinessQuery.isPending ? 'Checking' : 'Unavailable'}
-          </Badge>
-        }
-      />
+    <div className="space-y-5">
+      <PageHeader title="Security & notices" />
+      <Split className="lg:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
+        <EventLog />
+        <div className="min-w-0 space-y-6">
+          <SendNotice />
+          <SentNotices />
+        </div>
+      </Split>
+    </div>
+  );
+}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader
-            title="Audit Trail"
-            description="Chronological log of authentication and administrative changes."
-            action={<ShieldCheck className="h-4 w-4 text-brand-700" />}
+function EventLog() {
+  const [params] = useSearchParams();
+  const [page, setPage] = useState(1);
+  const [kind, setKind] = useState('');
+  const [failed, setFailed] = useState(params.get('failed') === '1');
+  const log = useAuditLogs({ page, limit: 25, action: kind || undefined, minStatusCode: failed ? 400 : undefined });
+  const schools = useAllTenants();
+  const nameOf = new Map((schools.data ?? []).map((s) => [s.id, s.name]));
+  const events = log.data?.items ?? [];
+  return (
+    <Panel flush title="What happened">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 pb-4 sm:px-6">
+        <div className="min-w-52 flex-1">
+          <SelectInput
+            aria-label="Kind of event"
+            className="h-11"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value);
+              setPage(1);
+            }}
+          >
+            {EVENT_FILTERS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </SelectInput>
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5 accent-brand-700"
+            checked={failed}
+            onChange={(e) => {
+              setFailed(e.target.checked);
+              setPage(1);
+            }}
           />
-          <CardContent className="p-0">
-            <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3">
-              <Input
-                type="search"
-                aria-label="Filter by action"
-                placeholder="Filter by action, e.g. STATUS"
-                className="max-w-64"
-                maxLength={100}
-                value={action}
-                onChange={(e) => {
-                  setAction(e.target.value);
-                  setPage(1);
-                }}
-              />
-              <label className="flex items-center gap-2 text-xs text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={failuresOnly}
-                  onChange={(e) => {
-                    setFailuresOnly(e.target.checked);
-                    setPage(1);
-                  }}
-                />
-                Failed requests only
-              </label>
-            </div>
-            {auditQuery.isLoading ? (
-              <div className="space-y-3 p-5">
-                <SkeletonBlock className="h-12" />
-                <SkeletonBlock className="h-12" />
-              </div>
-            ) : auditQuery.error ? (
-              <div className="p-5">
-                <AlertBanner variant="error" message={getSafeErrorMessage(auditQuery.error)} />
-              </div>
-            ) : (auditQuery.data?.items ?? []).length === 0 ? (
-              <p className="p-6 text-center text-sm text-slate-500">No audit entries found.</p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {(auditQuery.data?.items ?? []).map((log) => (
-                  <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900">{log.action}</p>
-                      <p className="text-xs text-slate-500">
-                        {log.actorEmail ?? 'System'} • {log.tenantSlug ?? 'platform'} •{' '}
-                        {formatDateTime(log.createdAt)}
-                      </p>
-                    </div>
-                    <Badge
-                      tone={
-                        log.severity === 'critical'
-                          ? 'rose'
-                          : log.severity === 'warning'
-                            ? 'amber'
-                            : 'slate'
-                      }
-                    >
-                      {log.severity ?? 'info'}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-            {auditQuery.data ? (
-              <Pager pagination={auditQuery.data.pagination} noun="events" onPage={setPage} />
-            ) : null}
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-5">
-          <CardHeader
-            title="Platform Maintenance Notices"
-            description="Publish scheduled maintenance or operational advisories to schools."
-            action={<Megaphone className="h-4 w-4 text-brand-700" />}
-          />
-          <CardContent className="space-y-4">
-            <form onSubmit={form.handleSubmit((values) => setPendingNotice(values))} className="space-y-3" noValidate>
-              {noticeError ? <AlertBanner variant="error" message={noticeError} /> : null}
-              <FieldWrapper
-                label="Notice Title"
-                required
-                error={form.formState.errors.title?.message}
-              >
-                <Input
-                  placeholder="Scheduled Upgrade Window"
-                  hasError={Boolean(form.formState.errors.title)}
-                  {...form.register('title')}
-                />
-              </FieldWrapper>
-              <FieldWrapper label="Severity" required>
-                <SelectInput {...form.register('severity')}>
-                  <option value="info">Info</option>
-                  <option value="maintenance">Maintenance</option>
-                  <option value="critical">Critical</option>
-                </SelectInput>
-              </FieldWrapper>
-              <FieldWrapper
-                label="Message"
-                required
-                error={form.formState.errors.message?.message}
-              >
-                <Textarea
-                  placeholder="Details sent across all school workspaces..."
-                  hasError={Boolean(form.formState.errors.message)}
-                  {...form.register('message')}
-                />
-              </FieldWrapper>
-              <Button type="submit" className="w-full">
-                Publish Global Notice
-              </Button>
-            </form>
-
-            <div className="space-y-2 border-t border-slate-100 pt-4">
-              {noticesQuery.isLoading ? (
-                <SkeletonBlock className="h-14" />
-              ) : noticesQuery.error ? (
-                <AlertBanner variant="error" message={getSafeErrorMessage(noticesQuery.error)} />
-              ) : (noticesQuery.data ?? []).length === 0 ? (
-                <p className="text-center text-xs text-slate-500">No notices published yet.</p>
-              ) : null}
-              {(noticesQuery.data ?? []).map((n) => (
-                <div key={n.id} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-900">{n.title}</p>
-                    <Badge tone={n.severity === 'critical' ? 'rose' : 'teal'}>{n.severity}</Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-600">{n.message}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">{formatDateTime(n.createdAt)}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+          Only failed
+        </label>
       </div>
+      {log.error ? (
+        <div className="p-5">
+          <AlertBanner variant="error" message={getSafeErrorMessage(log.error)} />
+        </div>
+      ) : null}
+      {log.isLoading ? <SkeletonBlock className="m-5 h-64" /> : null}
+      {log.data && events.length === 0 ? <EmptyLine>Nothing to show.</EmptyLine> : null}
+      {events.length > 0 ? (
+        <DataTable
+          min={560}
+          columns={[
+            { label: 'What happened', width: 42 },
+            { label: 'School', width: 24 },
+            { label: 'When', width: 20 },
+            { label: 'Result', width: 14, align: 'right' },
+          ]}
+        >
+          {events.map((event) => {
+            const code = event.statusCode ?? 200;
+            return (
+              <Row key={event.id}>
+                <NameCell name={eventLabel(event.action)} detail={doneBy(event)} />
+                <td>{nameOf.get(event.tenantId ?? '') ?? event.tenantSlug ?? '–'}</td>
+                <td>{formatDateTime(event.createdAt)}</td>
+                <td className="text-right">{code === 401 || code === 403 ? <Chip tone="red">Blocked</Chip> : code >= 400 ? <Chip tone="red">Failed</Chip> : 'Done'}</td>
+              </Row>
+            );
+          })}
+        </DataTable>
+      ) : null}
+      {log.data ? <Pager pagination={log.data.pagination} noun="events" onPage={setPage} /> : null}
+    </Panel>
+  );
+}
 
-      <Modal
-        open={Boolean(pendingNotice)}
-        onOpenChange={(open) => !open && !createNotice.isPending && setPendingNotice(null)}
-        title="Publish to every active school?"
-        description="All staff, students and parents will see this in their announcements. It cannot be recalled from here."
-      >
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-            <p className="font-semibold text-slate-900">{pendingNotice?.title}</p>
-            <p className="mt-1 whitespace-pre-wrap text-slate-600">{pendingNotice?.message}</p>
+function SendNotice() {
+  const { toast } = useToast();
+  const overview = useSuperAdminOverview();
+  const send = useCreateMaintenanceNotice();
+  const [checking, setChecking] = useState<MaintenanceNoticeInput | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const form = useForm<MaintenanceNoticeInput>({ resolver: zodResolver(maintenanceNoticeSchema), defaultValues: { title: '', message: '', severity: 'info' } });
+  const { errors } = form.formState;
+  const severity = useWatch({ control: form.control, name: 'severity' });
+  const active = overview.data?.activeSchools;
+  const target = active === undefined ? 'every open school' : active === 1 ? '1 school' : plural(active, 'school');
+
+  const publish = async () => {
+    if (!checking) return;
+    setError(null);
+    try {
+      await send.mutateAsync(checking);
+      form.reset();
+      setChecking(null);
+      toast({ title: `Sent to ${target}`, variant: 'success' });
+    } catch (err) {
+      setError(getSafeErrorMessage(err));
+    }
+  };
+  return (
+    <Panel title="Send a notice to every school">
+      <form onSubmit={form.handleSubmit((values) => setChecking(values))} className="space-y-3.5" noValidate>
+        <Choice label="Kind of notice" grow options={KINDS} value={severity} onChange={(value) => form.setValue('severity', value)} />
+        <FieldWrapper label="Title" htmlFor="nt-title" required error={errors.title?.message}>
+          <Input id="nt-title" className="h-11" placeholder="Short break on Sunday night" hasError={Boolean(errors.title)} {...form.register('title')} />
+        </FieldWrapper>
+        <FieldWrapper label="Message" htmlFor="nt-message" required error={errors.message?.message}>
+          <Textarea id="nt-message" rows={4} hasError={Boolean(errors.message)} {...form.register('message')} />
+        </FieldWrapper>
+        <Note tone="amber">Staff, students and parents of {target} see this. You cannot take it back from here.</Note>
+        <Button type="submit" size="lg" className="h-12 w-full">
+          <Send className="size-4" /> Send to {target}
+        </Button>
+      </form>
+      <Modal open={checking !== null} onOpenChange={(open) => !open && !send.isPending && setChecking(null)} title={`Send this to ${target}?`}>
+        <div className="space-y-4 text-sm">
+          <div className="rounded-xl bg-slate-100 p-4">
+            <p className="font-semibold">{checking?.title}</p>
+            <p className="mt-1 break-words whitespace-pre-wrap text-slate-700">{checking?.message}</p>
           </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              disabled={createNotice.isPending}
-              onClick={() => setPendingNotice(null)}
-            >
-              Cancel
+          {error ? <AlertBanner variant="error" message={error} /> : null}
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="lg" variant="outline" disabled={send.isPending} onClick={() => setChecking(null)}>
+              Change it
             </Button>
-            <Button isLoading={createNotice.isPending} onClick={() => void publishNotice()}>
-              Publish Notice
+            <Button size="lg" isLoading={send.isPending} onClick={() => void publish()}>
+              Send now
             </Button>
           </div>
         </div>
       </Modal>
-    </div>
+    </Panel>
+  );
+}
+
+function SentNotices() {
+  const notices = useMaintenanceNotices();
+  return (
+    <Panel flush title="Sent">
+      {notices.error ? (
+        <div className="p-5">
+          <AlertBanner variant="error" message={getSafeErrorMessage(notices.error)} />
+        </div>
+      ) : null}
+      {notices.isLoading ? <SkeletonBlock className="m-5 h-16" /> : null}
+      {notices.data?.length === 0 ? <EmptyLine>No notices sent yet.</EmptyLine> : null}
+      {(notices.data ?? []).map((n) => (
+        <details key={n.id} className="border-t border-hairline px-5 py-3 sm:px-6">
+          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <span className="block font-semibold">{n.title}</span>
+            <span className="text-[13px] text-slate-600">
+              {KINDS.find((k) => k.value === n.severity)?.label ?? 'Info'}, sent {formatDateShort(n.createdAt)}
+            </span>
+          </summary>
+          <p className="mt-2 break-words whitespace-pre-wrap text-slate-700">{n.message}</p>
+        </details>
+      ))}
+    </Panel>
   );
 }

@@ -18,15 +18,15 @@ export function AlertBanner({
   className?: string;
 }) {
   const styles: Record<AlertVariant, string> = {
-    error: 'border-rose-200/90 bg-rose-50/70 text-rose-900',
-    success: 'border-emerald-200/90 bg-emerald-50/70 text-emerald-950',
-    warning: 'border-amber-200/90 bg-amber-50/70 text-amber-950',
-    info: 'border-[#B2DFD1] bg-brand-50 text-brand-900',
+    error: 'border-transparent bg-rose-50 text-rose-700',
+    success: 'border-transparent bg-brand-50 text-brand-900',
+    warning: 'border-transparent bg-amber-100 text-amber-800',
+    info: 'border-transparent bg-slate-100 text-slate-700',
   };
 
   const iconTone: Record<AlertVariant, string> = {
     error: 'text-rose-600',
-    success: 'text-emerald-600',
+    success: 'text-brand-600',
     warning: 'text-amber-600',
     info: 'text-brand-700',
   };
@@ -44,7 +44,7 @@ export function AlertBanner({
     <div
       role={variant === 'error' ? 'alert' : 'status'}
       className={cn(
-        'flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm',
+        'flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm',
         styles[variant],
         className,
       )}

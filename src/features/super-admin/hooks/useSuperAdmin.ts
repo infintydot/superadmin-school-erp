@@ -13,8 +13,6 @@ export const superAdminKeys = {
   overview: ['super-admin', 'overview'] as const,
   tenants: ['super-admin', 'tenants'] as const,
   tenantDetail: (id: string) => ['super-admin', 'tenant', id] as const,
-  tenantFeatures: (id: string) => ['super-admin', 'tenant-features', id] as const,
-  dueSubscriptions: ['super-admin', 'due-subscriptions'] as const,
   auditLogs: ['super-admin', 'audit-logs'] as const,
   readiness: ['super-admin', 'health-ready'] as const,
   notices: ['super-admin', 'maintenance-notices'] as const,
@@ -51,14 +49,6 @@ export function useTenantDetail(tenantId: string | null) {
   return useQuery({
     queryKey: superAdminKeys.tenantDetail(tenantId ?? 'none'),
     queryFn: () => superAdminService.getTenantDetail(tenantId!),
-    enabled: Boolean(tenantId),
-  });
-}
-
-export function useTenantFeaturesQuery(tenantId: string | null) {
-  return useQuery({
-    queryKey: superAdminKeys.tenantFeatures(tenantId ?? 'none'),
-    queryFn: () => superAdminService.getTenantFeatures(tenantId!),
     enabled: Boolean(tenantId),
   });
 }
@@ -103,13 +93,6 @@ export function useUpdateTenantFeatures() {
     mutationFn: ({ tenantId, features }: { tenantId: string; features: Record<string, boolean> }) =>
       superAdminService.updateTenantFeatures(tenantId, features),
     onSuccess: () => refreshWorkspace(qc),
-  });
-}
-
-export function useDueSubscriptions() {
-  return useQuery({
-    queryKey: superAdminKeys.dueSubscriptions,
-    queryFn: () => superAdminService.listDueSubscriptions(),
   });
 }
 

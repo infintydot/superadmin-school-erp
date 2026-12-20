@@ -39,7 +39,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       >
         {items.map((item) => {
           const accent: Record<ToastVariant, string> = {
-            success: 'border-l-emerald-600 text-emerald-600',
+            success: 'border-l-brand-600 text-brand-600',
             error: 'border-l-rose-600 text-rose-600',
             warning: 'border-l-amber-500 text-amber-600',
             info: 'border-l-brand-700 text-brand-700',
