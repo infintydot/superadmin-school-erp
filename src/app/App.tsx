@@ -145,16 +145,15 @@ function Workspace({ owner }: { owner: Owner }) {
         <button type="button" className="grid size-11 cursor-pointer place-items-center" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>
           {menu ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
-        <p className="font-display font-bold">Schoster</p>
+        <img src="/pwa-icon.svg" alt="" className="size-8 shrink-0" />
+        <PlatformLogo className="h-6 w-auto" />
       </header>
       <aside className={(menu ? 'fixed inset-x-0 top-14 bottom-0 z-20 flex' : 'hidden') + ' flex-col border-r border-hairline bg-white px-3 pb-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[232px] lg:shrink-0'}>
         <div className="hidden h-[72px] items-center gap-2.5 px-2 lg:flex">
-          <span aria-hidden="true" className="grid size-9 place-items-center rounded-[9px] bg-brand-700 font-display text-[15px] font-bold text-white">
-            Sc
-          </span>
+          <img src="/pwa-icon.svg" alt="" className="size-9 shrink-0" />
           <div>
-            <p className="font-display text-sm font-bold">Schoster</p>
-            <p className="text-xs text-slate-600">Platform owner</p>
+            <PlatformLogo className="h-[18px] w-auto" />
+            <p className="mt-0.5 text-xs text-slate-600">Platform owner</p>
           </div>
         </div>
         <nav aria-label="Main menu" className="flex-1 space-y-4 overflow-y-auto py-2">
