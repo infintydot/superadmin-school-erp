@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PlanInput, RateInput } from '../schemas/aiSchemas';
+import type { PackageInput, PlanInput, RateInput } from '../schemas/aiSchemas';
 import { aiService } from '../services/aiService';
 import type { UpdatePlatformAiInput, UpdateSchoolAiInput, UsageRange } from '../types/aiTypes';
 
@@ -59,6 +59,14 @@ export function useUpdatePlatformAi() {
 
 export function useTestPlatformAi() {
   return useMutation({ mutationFn: () => aiService.testPlatform() });
+}
+
+export function useSavePackage() {
+  return useAiMutation((input: PackageInput & { id?: string }) => aiService.savePackage(input));
+}
+
+export function useDeletePackage() {
+  return useAiMutation((id: string) => aiService.deletePackage(id));
 }
 
 export function useSaveRate() {

@@ -55,7 +55,7 @@ function Details({ data }: { data: SchoolAiAnalytics }) {
       <Split className="lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
         <div className="min-w-0 space-y-6">
           {plan ? (
-            <Panel title="Yearly credits">
+            <Panel title={plan.packageName ? `${plan.packageName} package` : 'Yearly credits'}>
               <p className="flex flex-wrap items-baseline gap-x-3">
                 <span className="font-display text-[40px] leading-tight font-bold tracking-tight">{plan.percentUsed}% used</span>
                 <span className="text-slate-600">
@@ -83,7 +83,7 @@ function Details({ data }: { data: SchoolAiAnalytics }) {
           />
           <CostTable
             title="Cost by model"
-            sub="Tokens are the units Google charges for."
+            sub="Tokens are the units Claude charges for."
             first="Model"
             rows={data.byModel.map((row) => ({ key: row.model, name: row.model, cells: [formatCount(row.inputTokens), formatCount(row.outputTokens), formatRupees(row.costInr)] }))}
             headings={['Tokens in', 'Tokens out', 'Cost']}
@@ -105,7 +105,7 @@ function Details({ data }: { data: SchoolAiAnalytics }) {
             ) : null}
           </Panel>
           {/* Saved values become the form's new starting values. */}
-          <PlanCard key={JSON.stringify(plan && [plan.creditAllowance, plan.priceAmountInr, plan.contractStart, plan.contractEnd, plan.status])} tenantId={school.tenantId} plan={plan} />
+          <PlanCard key={JSON.stringify(plan && [plan.packageName, plan.creditAllowance, plan.priceAmountInr, plan.contractStart, plan.contractEnd, plan.status])} tenantId={school.tenantId} plan={plan} packages={data.packages} />
           <ApiKeyCard
             id="school-api-key"
             title="Key"

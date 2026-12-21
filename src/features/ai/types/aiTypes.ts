@@ -33,8 +33,6 @@ export type SchoolAiStatus =
 export interface PlatformAiSettings {
   enabled: boolean;
   chatModel: string;
-  embeddingModel: string;
-  embeddingDimensions: number;
   apiKeyConfigured: boolean;
   apiKeyHint: string | null;
   encryptionKeyConfigured: boolean;
@@ -44,8 +42,6 @@ export interface PlatformAiSettings {
 export interface UpdatePlatformAiInput {
   enabled?: boolean;
   chatModel?: string;
-  embeddingModel?: string;
-  embeddingDimensions?: number;
   /** A new key to save. `null` removes the saved key. */
   apiKey?: string | null;
 }
@@ -71,7 +67,21 @@ export interface UpdateSchoolAiInput {
   apiKey?: string | null;
 }
 
+/** A ready-made plan. A school's plan copies its numbers, so later changes do not reach that school. */
+export interface AiPackage {
+  id: string;
+  name: string;
+  /** The school size it is meant for. */
+  maxUsers: number;
+  creditAllowance: number;
+  priceAmountInr: number;
+  taxPercent: number;
+  priceIncludesTax: boolean;
+}
+
 export interface SchoolAiPlan {
+  /** Null for a plan with its own numbers. */
+  packageName: string | null;
   creditAllowance: number;
   creditsUsed: number;
   creditsRemaining: number;
@@ -118,6 +128,7 @@ export interface AiOverview {
   /** Models in use that have no price yet. AI stays blocked until they do. */
   missingRates: string[];
   rates: ModelRate[];
+  packages: AiPackage[];
   totals: UsageSums & { schools: number; live: number };
   trend: TrendPoint[];
   schools: SchoolAiRow[];
@@ -134,6 +145,7 @@ export interface SchoolAiAnalytics {
   school: SchoolAiRow;
   platform: PlatformAiSettings;
   missingRates: string[];
+  packages: AiPackage[];
   forecast: AllowanceForecast | null;
   trend: TrendPoint[];
   byFeature: Array<UsageSums & { feature: string }>;
@@ -148,12 +160,9 @@ export interface ModelOption {
 export interface ModelList {
   source: 'live' | 'fallback';
   chat: ModelOption[];
-  embedding: ModelOption[];
 }
 
 export interface ConnectionTest {
   ok: true;
   chatModel: string;
-  embeddingModel: string;
-  dimensions: number;
 }

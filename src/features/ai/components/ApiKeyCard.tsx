@@ -11,7 +11,7 @@ import { ConfirmModal } from './ConfirmModal';
 
 const MIN_KEY_LENGTH = 20;
 
-/** Save, test or remove a Gemini key. Used for one school's key and for the default key. */
+/** Save, test or remove a Claude key. Used for one school's key and for the default key. */
 export function ApiKeyCard({
   id,
   title,
@@ -83,7 +83,7 @@ export function ApiKeyCard({
       ) : null}
       {typing ? (
         <form onSubmit={submit} className="space-y-3">
-          <FieldWrapper label="Gemini key" htmlFor={id} hint="From Google AI Studio. It is tested first, then stored safely. It is never shown again.">
+          <FieldWrapper label="Claude key" htmlFor={id} hint="From the Claude Console, platform.claude.com. It starts with sk-ant-. It is tested first, then stored safely. It is never shown again.">
             <PasswordInput id={id} autoFocus autoComplete="off" className="h-11" value={apiKey} onChange={(event) => setApiKey(event.target.value)} />
           </FieldWrapper>
           <div className="flex flex-wrap gap-2">

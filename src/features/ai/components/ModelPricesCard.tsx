@@ -4,11 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useToast } from '@/app/providers/ToastContext';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { Button } from '@/shared/components/ui/Button';
-import { FieldWrapper, Input, SelectInput } from '@/shared/components/ui/FormControls';
+import { FieldWrapper, Input } from '@/shared/components/ui/FormControls';
 import { Chip, DataTable, EmptyLine, Note, Panel, Row } from '@/shared/components/ui/Kit';
 import { Modal } from '@/shared/components/ui/Modal';
 import { applyApiErrorsToForm } from '@/shared/lib/validation';
-import { formatRupees } from '../aiDisplay';
+import { formatRupees, ratesLookSwapped, SUGGESTED_RATES } from '../aiDisplay';
 import { useSaveRate } from '../hooks/useAi';
 import { rateSchema, type RateInput } from '../schemas/aiSchemas';
 import type { ModelRate, PlatformAiSettings } from '../types/aiTypes';
@@ -25,12 +25,11 @@ export function ModelPricesCard({
   platform: PlatformAiSettings;
 }) {
   const [editing, setEditing] = useState<Partial<RateInput> | null>(null);
-  const inUse = [platform.chatModel, platform.embeddingModel];
   return (
     <Panel
       flush
       title="Model prices"
-      sub="Credits are what a school uses up. The ₹ prices are what Google charges you."
+      sub="Credits are what a school uses up. The ₹ prices are what Claude charges you."
       action={
         <Button size="lg" variant="outline" onClick={() => setEditing({ kind: 'chat' })}>
           Add a model
@@ -43,8 +42,20 @@ export function ModelPricesCard({
             <span>
               <strong className="font-semibold">{model} has no price.</strong> AI does not work at any school until you add it.
             </span>
-            <Button variant="outline" onClick={() => setEditing({ model, kind: model === platform.embeddingModel ? 'embedding' : 'chat' })}>
+            <Button variant="outline" onClick={() => setEditing({ model, kind: 'chat', ...SUGGESTED_RATES[model] })}>
               Add price
+            </Button>
+          </Note>
+        </div>
+      ))}
+      {rates.filter(ratesLookSwapped).map((rate) => (
+        <div key={rate.model} className="px-5 pb-4 sm:px-6">
+          <Note tone="amber" className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              <strong className="font-semibold">Check the numbers for {rate.model}.</strong> The credits and the ₹ prices look swapped, so each question uses far too many credits.
+            </span>
+            <Button variant="outline" onClick={() => setEditing(rate)}>
+              Check
             </Button>
           </Note>
         </div>
@@ -65,7 +76,7 @@ export function ModelPricesCard({
           {rates.map((rate) => (
             <Row key={rate.model}>
               <th scope="row" className="text-left font-semibold">
-                {rate.model} {inUse.includes(rate.model) ? <Chip tone="blue" className="ml-1">In use</Chip> : null}
+                {rate.model} {rate.model === platform.chatModel ? <Chip tone="blue" className="ml-1">In use</Chip> : null}
               </th>
               <td className="text-right">{rate.creditsPerThousandInput}</td>
               <td className="text-right">{rate.creditsPerThousandOutput}</td>
@@ -136,22 +147,16 @@ function RateForm({ initial, onDone }: { initial: Partial<RateInput>; onDone: ()
         <FieldWrapper label="Model name" htmlFor="rate-model" required error={errors.model?.message}>
           <Input
             id="rate-model"
-            placeholder="gemini-2.5-flash"
+            placeholder="claude-haiku-5-5"
             readOnly={Boolean(initial.model)}
             hasError={Boolean(errors.model)}
             {...form.register('model')}
           />
         </FieldWrapper>
-        <FieldWrapper label="Used for" htmlFor="rate-kind">
-          <SelectInput id="rate-kind" {...form.register('kind')}>
-            <option value="chat">Answers</option>
-            <option value="embedding">Note search</option>
-          </SelectInput>
-        </FieldWrapper>
         {numberField('creditsPerThousandInput', 'Credits per 1K input tokens')}
         {numberField('creditsPerThousandOutput', 'Credits per 1K output tokens')}
-        {numberField('pricePerMillionInputInr', 'Google price per 1M input (₹)')}
-        {numberField('pricePerMillionOutputInr', 'Google price per 1M output (₹)')}
+        {numberField('pricePerMillionInputInr', 'Claude price per 1M input (₹)')}
+        {numberField('pricePerMillionOutputInr', 'Claude price per 1M output (₹)')}
       </div>
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="outline" disabled={save.isPending} onClick={onDone}>

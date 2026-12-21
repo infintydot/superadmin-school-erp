@@ -11,6 +11,7 @@ import { AllSchoolsSwitch } from '../components/AllSchoolsSwitch';
 import { ApiKeyCard } from '../components/ApiKeyCard';
 import { ModelPricesCard } from '../components/ModelPricesCard';
 import { ModelsCard } from '../components/ModelsCard';
+import { PackagesCard } from '../components/PackagesCard';
 import { RangeSelect } from '../components/RangeSelect';
 import { UsageTrendCard } from '../components/UsageTrendCard';
 import { useAiOverview, useTestPlatformAi, useUpdatePlatformAi } from '../hooks/useAi';
@@ -53,6 +54,7 @@ function Content({ data, range }: { data: AiOverview; range: UsageRange }) {
         </div>
       </Panel>
       <Schools schools={data.schools} range={range} />
+      <PackagesCard packages={data.packages} chatRate={data.rates.find((rate) => rate.model === platform.chatModel)} />
       <UsageTrendCard trend={data.trend} window={data.window} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <ApiKeyCard
@@ -87,7 +89,7 @@ function Schools({ schools, range }: { schools: SchoolAiRow[]; range: UsageRange
           min={780}
           columns={[
             { label: 'School', width: 25 },
-            { label: 'Yearly credits', width: 27 },
+            { label: 'Package and credits', width: 27 },
             { label: 'Key', width: 14 },
             { label: 'Cost', width: 12, align: 'right' },
             { label: 'Left over', width: 12, align: 'right' },
@@ -104,12 +106,13 @@ function Schools({ schools, range }: { schools: SchoolAiRow[]; range: UsageRange
                 <td>
                   {s.plan ? (
                     <div className="space-y-1.5 pr-4">
+                      {s.plan.packageName ? <strong className="block font-semibold">{s.plan.packageName}</strong> : null}
                       {formatCount(s.plan.creditsUsed)} of {formatCount(s.plan.creditAllowance)}
                       <Meter className="h-2" percent={s.plan.percentUsed} warn={s.plan.percentUsed >= 80} label={`${s.plan.percentUsed} percent used`} />
                     </div>
                   ) : (
-                    <Link to={href} aria-label={`Set a plan for ${s.name}`} className={button}>
-                      Set a plan
+                    <Link to={href} aria-label={`Choose a package for ${s.name}`} className={button}>
+                      Choose a package
                     </Link>
                   )}
                 </td>

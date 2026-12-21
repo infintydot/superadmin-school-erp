@@ -31,6 +31,8 @@ export const API_ENDPOINTS = {
       schoolSettings: (tenantId: string) => `/api/v1/super-admin/ai/schools/${tenantId}/settings`,
       schoolTest: (tenantId: string) => `/api/v1/super-admin/ai/schools/${tenantId}/test`,
       rate: (model: string) => `/api/v1/super-admin/ai/usage/rates/${encodeURIComponent(model)}`,
+      packages: '/api/v1/super-admin/ai/usage/packages',
+      package: (packageId: string) => `/api/v1/super-admin/ai/usage/packages/${packageId}`,
       settings: '/api/v1/super-admin/ai/settings',
       models: '/api/v1/super-admin/ai/models',
       test: '/api/v1/super-admin/ai/test',

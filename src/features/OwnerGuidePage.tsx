@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { PlatformLogo } from '@/shared/components/PlatformLogo';
 import { PageHeader } from '@/shared/components/ui/DataDisplay';
 import { Input } from '@/shared/components/ui/FormControls';
 import { Choice } from '@/shared/components/ui/Kit';
@@ -30,11 +31,12 @@ const sections = [
   {
     id: 'ai', title: 'AI management', path: '/super-admin/ai',
     articles: [
-      ['Set up AI for a school', 'Open the school. Under AI plan, enter the credits a year, the price and the dates, then save.', 'It uses your default key. Add its own key only if the school pays Google itself.', 'If AI does not work yet, the top of the page shows what is missing.'],
+      ['Set up AI for a school', 'Open the school. Under AI plan, choose a package, check the dates, then save.', 'It uses your default key. Add its own key only if the school pays Claude itself.', 'If AI does not work yet, the top of the page shows what is missing.'],
+      ['Change the packages', 'Under Packages, add, change or remove a package. Enter how many questions a year it gives and what a school pays.', 'Schools that already have the package keep what they bought. To give one the new numbers, open the school and select Use the new numbers.'],
       ['Turn AI off', 'For one school, use the switch on its page. For all schools, use the switch at the top of AI management.', 'Keys, plans and usage are kept.'],
       ['Check what it costs', 'Choose a period. The table shows the cost of each school and what is left over from its price.'],
-      ['Change models and prices', 'Choose the models under Models. Add the price of each one under Model prices.', 'AI stops for every school while a model in use has no price.'],
-      ['Start a new year', 'Open the school and enter new dates, credits and price. Use from the new start date counts against the new credits.'],
+      ['Change the model and its price', 'Choose the model under Model. Add its price under Model prices.', 'AI stops for every school while a model in use has no price.'],
+      ['Start a new year', 'Open the school, choose the package and enter the new dates. Use from the new start date counts against the new credits.'],
     ],
   },
   {
@@ -64,6 +66,7 @@ export function OwnerGuide({ signedIn }: { signedIn: boolean }) {
   const shown = search.trim() ? results : [selected];
   return (
     <article className="max-w-3xl space-y-5">
+      {!signedIn ? <PlatformLogo animated className="h-8 w-auto" /> : null}
       {!signedIn ? (
         <Link to="/login" className="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">
           Back to sign in

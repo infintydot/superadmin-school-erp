@@ -24,7 +24,7 @@ export function SetupChecklist({ data }: { data: SchoolAiAnalytics }) {
       label: 'AI plan',
       todo: school.plan
         ? `${STATUS[school.aiStatus].label}. Change the plan on this page.`
-        : 'Enter the credits, price and dates on this page.',
+        : 'Choose a package on this page.',
     },
     { done: platform.enabled, label: 'AI for all schools', todo: 'Turn on the switch under AI management.' },
     { done: school.settings.enabled, label: 'AI for this school', todo: 'Turn on the switch on this page.' },

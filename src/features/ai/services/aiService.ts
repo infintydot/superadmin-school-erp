@@ -1,8 +1,10 @@
 import { apiRequest } from '@/api/client';
 import { API_ENDPOINTS } from '@/api/endpoints';
-import type { PlanInput, RateInput } from '../schemas/aiSchemas';
+import { CREDITS_PER_QUESTION } from '../aiDisplay';
+import type { PackageInput, PlanInput, RateInput } from '../schemas/aiSchemas';
 import type {
   AiOverview,
+  AiPackage,
   ConnectionTest,
   ModelList,
   ModelRate,
@@ -33,4 +35,12 @@ export const aiService = {
   listModels: () => apiRequest<ModelList>(ai.models),
   saveRate: ({ model, ...rate }: RateInput) =>
     apiRequest<ModelRate[]>(ai.rate(model), { method: 'PUT', body: rate }),
+
+  /** Adds a package, or changes the one with this id. */
+  savePackage: ({ id, questions, ...input }: PackageInput & { id?: string }) =>
+    apiRequest<AiPackage[]>(id ? ai.package(id) : ai.packages, {
+      method: id ? 'PUT' : 'POST',
+      body: { ...input, creditAllowance: questions * CREDITS_PER_QUESTION },
+    }),
+  deletePackage: (id: string) => apiRequest<AiPackage[]>(ai.package(id), { method: 'DELETE' }),
 };
